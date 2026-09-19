@@ -1,0 +1,123 @@
+STM32H743VIT6 / WEACTSTUDIO_MINI_STM32H743 - firmware-V5.0 引脚分配
+================================================================================
+
+一、最重要的规则
+1. 同一个物理引脚同一时刻只能做一种功能。
+2. “芯片支持某功能”不等于“本固件把该引脚设成默认引脚”。
+3. UART/SPI/I2C 的 machine 硬件对象按下面的默认引脚工作。
+4. SPI 的 NSS/CS 由普通 Pin 软件控制，不是 SPI 对象自动控制。
+5. PWM0 和 PWM1 共用 TIM4，所以频率必须相同，占空比可以不同。
+6. 不要改用 USB、SWD、板载 Flash、QSPI、SD 卡、晶振等保留引脚。
+
+二、固件内查询命令
+import machine
+print(machine.pinmap())
+print(machine.pinmap("PIN"))
+print(machine.pinmap("UART"))
+print(machine.pinmap("SPI"))
+print(machine.pinmap("I2C"))
+print(machine.pinmap("ADC"))
+print(machine.pinmap("PWM"))
+print(machine.pinmap("RESERVED"))
+
+三、Pin 可用名称
+Port A: A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A15
+Port B: B0 B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15
+Port C: C0 C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15
+Port D: D0 D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13 D14 D15
+Port E: E0 E1 E2 E3 E4 E5 E6 E7 E8 E9 E10 E11 E12 E13 E14 E15
+特殊别名: KEY_1=C13, LED_BLUE=E3
+
+Pin 基本用法：
+from machine import Pin
+led = Pin("LED_BLUE", Pin.OUT, value=0)
+key = Pin("KEY_1", Pin.IN, Pin.PULL_DOWN)
+
+四、UART 默认分配（元组顺序 TX, RX）
+UART1: PA9,  PA10   条件使用：与 USB VBUS/ID 辅助信号有关
+UART2: PA2,  PA3    推荐
+UART3: PD8,  PD9    推荐
+UART4: PD1,  PD0    推荐
+UART5: PB13, PB12   条件使用：与 SPI2 的 SCK/NSS 冲突
+UART6: PC6,  PC7    条件使用：与 smartcar TIM8 编码器冲突
+UART7: PE8,  PE7    推荐
+UART8: PE1,  PE0    推荐
+
+用法：uart = UART(2, baudrate=115200)
+
+五、SPI 默认分配（顺序 SCK, MOSI, MISO, NSS/CS）
+SPI1: PB3, PD7, PB4, PD6   保留：板载 SPI Flash
+SPI2: PB13, PB15, PB14, PB12  推荐；与 UART5 冲突
+SPI3: PB3, PB5, PB4, PA4   保留：与板载资源重叠
+SPI4: PE12, PE14, PE13, PE4  推荐
+
+用法：
+spi = SPI(2, baudrate=1_000_000, polarity=0, phase=0)
+cs = Pin("SPI2_NSS", Pin.OUT, value=1)
+
+六、I2C 默认分配（顺序 SCL, SDA）
+I2C1: PB8,  PB9    推荐；与 CAN1/FDCAN1 引脚重叠
+I2C2: PB10, PB11   推荐
+
+用法：
+i2c = I2C(1, freq=400_000)
+
+七、ADC 可用引脚
+PA0 PA1 PA2 PA3 PA4 PA5 PA6 PA7 PB0 PB1 PC0 PC1 PC2 PC3 PC4 PC5
+推荐别名：ADC0=PC0, ADC1=PC1, ADC2=PC2, ADC3=PC3, ADC4=PC4, ADC5=PC5
+用法：adc = ADC("ADC0"); value = adc.read_u16()
+
+八、PWM
+推荐：
+PWM0 = PD14 = TIM4_CH3
+PWM1 = PD15 = TIM4_CH4
+
+machine.PWM 可识别的普通 TIMx_CH1～CH4 引脚：
+PA0 PA1 PA2 PA3 PA5 PA6 PA7 PA8 PA9 PA10 PA11 PA15
+PB0 PB1 PB3 PB4 PB5 PB6 PB7 PB8 PB9 PB10 PB11 PB14 PB15
+PC6 PC7 PC8 PC9
+PD12 PD13 PD14 PD15
+PE5 PE6 PE9 PE11 PE13 PE14
+
+用法：pwm = PWM("PWM0", freq=1000, duty_u16=32768)
+
+九、smartcar 定时器占用
+编码器：
+PA0/PA1 -> TIM2
+PA6/PA7 -> TIM3
+PC6/PC7 -> TIM8
+PE9/PE11 -> TIM1
+
+ticker：
+ticker(0) -> TIM12
+ticker(1) -> TIM13
+ticker(2) -> TIM14
+ticker(3) -> TIM15
+
+推荐 PWM0/PWM1 使用 TIM4，不会占用上述 ticker 或编码器定时器。
+
+十、必须谨慎或保持保留的引脚
+USB: PA11(DM), PA12(DP)，PA9/PA10 还涉及 VBUS/ID
+SWD: PA13(SWDIO), PA14(SWCLK)，pins.csv 未开放为普通板卡名
+板载 SPI Flash: PB3, PB4, PD6, PD7
+板载 QSPI: PB2, PB6, PD11, PD12, PD13, PE2
+SD 卡: PC8, PC9, PC10, PC11, PC12, PD2, PD4
+RTC 晶振: PC14, PC15
+板载 LED/按键: PE3, PC13
+
+十一、全部复用能力
+完整的每一个 GPIO、AF0～AF15、ADC 信息见：
+D:\Users\billiards_robot\STM32H743_引脚复用功能汇总.txt
+固件源码快照中的 stm32h743_af.csv 也包含原始数据。
+
+十二、V4.0 修复说明
+V3.0 的 machine.pinmap("PWM") 包含 43 项，但 C 层临时元组上限误设为 40，
+因此 machine.pinmap() 或 machine.pinmap("PWM") 会抛出：
+ValueError: pin map tuple too large
+V4.0 已将安全上限提高到 64；引脚分配本身没有改变。
+
+十三、V5.0 接口精简
+machine.IIC 只是 machine.I2C 的重复别名，V5.0 已将该别名删除。
+machine.pinmap("IIC") 查询入口也已删除，请统一使用 machine.pinmap("I2C")。
+标准用法：from machine import I2C
+如果访问 machine.IIC，预期会得到 AttributeError。

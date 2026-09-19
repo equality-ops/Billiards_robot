@@ -1,0 +1,14 @@
+firmware-V6.0 static validation
+================================================================================
+PASS: firmware.bin, firmware.hex, firmware.dfu, firmware.elf and firmware.map exist.
+PASS: firmware.elf is an ARM 32-bit EABI5 executable.
+PASS: firmware.hex is Intel HEX.
+PASS: firmware.dfu contains one element beginning at 0x08000000.
+PASS: encoder and ticker expose timer() methods in the compiled source/QSTR set.
+PASS: encoder and ticker share smartcar_timer_owner[18].
+PASS: obsolete smartcar_encoder_owner identifiers are absent.
+PASS: machine.IIC remains unregistered.
+
+Not performed automatically:
+- Flashing the physical board.
+- Electrical verification of every encoder pair and every selectable timer.

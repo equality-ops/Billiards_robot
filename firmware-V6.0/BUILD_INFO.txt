@@ -1,0 +1,49 @@
+firmware-V6.0 build information
+================================================================================
+Build date: 2026-09-19
+Board: WEACTSTUDIO_MINI_STM32H743
+MCU: STM32H743VIT6
+MicroPython source commit: 52b5fbcb4b7961356c83ba0c533ee42acdfa0169 (working tree modified)
+Source tree: /home/ku/src/micropython
+Build directory: /home/ku/src/micropython/ports/stm32/build-WEACTSTUDIO_MINI_STM32H743
+Build command:
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 clean
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 -j2
+
+Link size:
+  text = 415280 bytes
+  data = 80 bytes
+  bss  = 32332 bytes
+  total (dec) = 447692 bytes
+
+Output sizes:
+  firmware.bin = 415360 bytes
+  firmware.dfu = 415669 bytes
+  firmware.elf = 6349712 bytes
+  firmware.hex = 1168379 bytes
+  firmware.map = 2310927 bytes
+
+DFU information:
+  first element address = 0x08000000
+  element size = 415360 bytes
+  USB DFU identifier = 0483:DF11
+
+V6.0 changes:
+  - Added keyword-only timer= to smartcar.encoder.
+  - Added keyword-only timer= to smartcar.ticker.
+  - Added fixed default encoder mappings for TIM2/TIM3/TIM8/TIM1.
+  - Kept default ticker mappings TIM12/TIM13/TIM14/TIM15.
+  - Added encoder.timer() and ticker.timer().
+  - Added shared smartcar timer ownership/conflict checks.
+  - Retained machine.I2C only (machine.IIC remains removed).
+  - Retained machine.pinmap() capacity fix.
+
+Static verification:
+  - The build completed successfully and generated bin/hex/dfu/elf/map.
+  - firmware.elf is ARM 32-bit EABI5 and statically linked.
+  - firmware.hex is Intel HEX.
+  - firmware.dfu starts at 0x08000000.
+  - The C source contains smartcar_timer_owner and both timer query methods.
+  - Old smartcar_encoder_owner identifiers are absent.
+
+Hardware verification is still required after flashing the physical board.

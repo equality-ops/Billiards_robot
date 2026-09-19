@@ -1,0 +1,21 @@
+firmware-V6.0 CHANGELOG
+================================================================================
+Date: 2026-09-19
+
+Added
+- smartcar.encoder(..., timer=N)
+- smartcar.ticker(..., timer=N)
+- encoder.timer()
+- ticker.timer()
+- Shared smartcar timer ownership table and conflict errors
+
+Changed
+- Default encoder mapping now explicitly selects PC6/PC7 -> TIM8.
+- Default mappings are PA0/PA1->TIM2, PA6/PA7->TIM3, PC6/PC7->TIM8,
+  PE9/PE11->TIM1.
+- Default ticker mappings remain ticker(0..3)->TIM12..TIM15.
+
+Retained
+- machine.IIC is absent; use machine.I2C.
+- machine.pinmap() supports the complete PWM tuple.
+- smartcar ADC_Group API and the test C module.

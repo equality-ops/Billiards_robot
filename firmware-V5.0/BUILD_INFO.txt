@@ -1,0 +1,42 @@
+firmware-V5.0 build information
+================================================================================
+Build date: 2026-09-18
+Board: WEACTSTUDIO_MINI_STM32H743
+MCU: STM32H743VIT6
+Source tree: /home/ku/src/micropython
+Build directory: /home/ku/src/micropython/ports/stm32/build-WEACTSTUDIO_MINI_STM32H743
+Build command:
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 clean
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 -j2
+
+Link size:
+  text = 414768 bytes
+  data = 80 bytes
+  bss  = 32296 bytes
+
+Output sizes:
+  firmware.bin = 414848 bytes
+  firmware.dfu = 415157 bytes
+  firmware.elf = 6343780 bytes
+  firmware.hex = 1166939 bytes
+  firmware.map = 2309338 bytes
+
+DFU information:
+  first element address = 0x08000000
+  element size = 414848 bytes
+  USB DFU identifier = 0483:DF11
+
+V5.0 changes:
+  - Removed machine.IIC alias.
+  - Removed machine.pinmap("IIC") alias query.
+  - Kept standard machine.I2C and machine.pinmap("I2C").
+  - Kept the V4.0 tuple-capacity fix (64 items) for machine.pinmap("PWM").
+  - Pin assignments are unchanged from V4.0.
+
+Static verification:
+  - The board source and generated QSTR data contain no registered IIC interface.
+  - The build map contains machine_board_pinmap_obj.
+  - DFU starts at STM32 internal Flash address 0x08000000.
+  - The five release firmware files are copied from the successful build output.
+
+Hardware verification is still required after flashing the physical board.

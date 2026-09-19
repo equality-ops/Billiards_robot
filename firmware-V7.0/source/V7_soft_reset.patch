@@ -1,0 +1,62 @@
+diff --git "a/D:\\Users\\billiards_robot\\firmware-V6.0\\source\\usermods\\smartcar\\modsmartcar.c" "b/D:\\Users\\billiards_robot\\firmware-V7.0\\source\\usermods\\smartcar\\modsmartcar.c"
+index e521691..52e830b 100644
+--- "a/D:\\Users\\billiards_robot\\firmware-V6.0\\source\\usermods\\smartcar\\modsmartcar.c"
++++ "b/D:\\Users\\billiards_robot\\firmware-V7.0\\source\\usermods\\smartcar\\modsmartcar.c"
+@@ -106,8 +106,37 @@ typedef struct _smartcar_adc_group_obj_t {
+ static uint8_t smartcar_adc_period_mode[2] = {
+     SMARTCAR_ADC_PMODE3, SMARTCAR_ADC_PMODE3
+ };
++
+ static uint8_t smartcar_adc_average[2] = { 1, 1 };
+ 
++// Reset all smartcar state that is stored in MP_STATE_PORT whenever a new
++// MicroPython VM starts.  MP_REGISTER_ROOT_POINTER storage survives a soft
++// reset unless the module explicitly clears it, so without this function an
++// old ticker object can remain registered after Ctrl-D/Thonny soft reboot and
++// make the next main.py fail with "ticker(n) is already running".
++//
++// The STM32 port already calls timer_deinit() and extint_init0() around a soft
++// reset, so hardware IRQ sources are stopped separately.  This function resets
++// only the smartcar module's VM-visible ownership/registration state.
++void smartcar_init0(void) {
++    for (size_t i = 0; i < SMARTCAR_TICKER_COUNT; ++i) {
++        MP_STATE_PORT(smartcar_ticker_obj)[i] = MP_OBJ_NULL;
++    }
++    for (size_t i = 0; i < SMARTCAR_TIMER_OWNER_COUNT; ++i) {
++        MP_STATE_PORT(smartcar_timer_owner)[i] = MP_OBJ_NULL;
++    }
++    for (size_t i = 0; i < SMARTCAR_EXTI_COUNT; ++i) {
++        MP_STATE_PORT(smartcar_exti_encoder)[i] = MP_OBJ_NULL;
++    }
++
++    // These settings are module-level configuration, so restore the same
++    // power-on defaults on every soft reset as well.
++    smartcar_adc_period_mode[0] = SMARTCAR_ADC_PMODE3;
++    smartcar_adc_period_mode[1] = SMARTCAR_ADC_PMODE3;
++    smartcar_adc_average[0] = 1;
++    smartcar_adc_average[1] = 1;
++}
++
+ static ADC_TypeDef *smartcar_adc_instance(uint8_t adc_id) {
+     if (adc_id == 1) {
+         return ADC1;
+diff --git "a/D:\\Users\\billiards_robot\\firmware-V6.0\\source\\board\\mpconfigboard.h" "b/D:\\Users\\billiards_robot\\firmware-V7.0\\source\\board\\mpconfigboard.h"
+index d2d7e53..9795d7d 100644
+--- "a/D:\\Users\\billiards_robot\\firmware-V6.0\\source\\board\\mpconfigboard.h"
++++ "b/D:\\Users\\billiards_robot\\firmware-V7.0\\source\\board\\mpconfigboard.h"
+@@ -16,8 +16,15 @@
+ 
+ // Beginner-friendly board resource map exposed as machine.pinmap().
+ // Use MicroPython's standard machine.I2C name for the I2C peripheral.
++
+ #define MICROPY_HW_ENABLE_MACHINE_PINMAP    (1)
+ 
++// py/runtime.c executes MICROPY_PORT_INIT_FUNC on every VM initialisation,
++// including Ctrl-D/Thonny soft reboot.  Clear smartcar's registered ticker,
++// encoder and timer-owner roots so main.py can create them again immediately.
++void smartcar_init0(void);
++#define MICROPY_PORT_INIT_FUNC              smartcar_init0()
++
+ // ROMFS config
+ #define MICROPY_HW_ROMFS_ENABLE_EXTERNAL_QSPI   (1)
+ #define MICROPY_HW_ROMFS_QSPI_SPIFLASH_OBJ      (&spi_bdev2.spiflash)

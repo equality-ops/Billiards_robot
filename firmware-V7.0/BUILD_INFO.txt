@@ -1,0 +1,13 @@
+firmware-V7.0 源码信息
+================================================================================
+创建日期：2026-09-19
+MicroPython 工作树：/home/ku/src/micropython
+Windows 路径：\\wsl.localhost\Ubuntu\home\ku\src\micropython
+Git HEAD：52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+板卡：WEACTSTUDIO_MINI_STM32H743
+发布目录：D:\Users\billiards_robot\firmware-V7.0
+构建状态：未编译（由用户运行 build_firmware.sh）
+
+V7 关键修改文件：
+- ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/modsmartcar.c
+- ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h

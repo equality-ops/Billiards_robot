@@ -1,0 +1,37 @@
+Firmware version: V1.0
+Build date: 2026-09-18
+MicroPython source: /home/ku/src/micropython
+MicroPython Git commit: 52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+Board: WEACTSTUDIO_MINI_STM32H743
+MCU: STM32H743VIT6 / STM32H743xx
+Compiler: arm-none-eabi-gcc 14.2.1 20241119
+Build command:
+  cd ~/src/micropython/ports/stm32
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 clean
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 -j2
+
+Link result:
+  text: 411852 bytes
+  data: 80 bytes
+  bss: 32296 bytes
+  total dec: 444228 bytes
+
+DFU inspection:
+  DfuSe v1
+  USB VID:PID 0483:DF11
+  Element start: 0x08000000
+  Element size: 411936 bytes
+
+SHA-256:
+  firmware.bin  facc5f192f814ff15f39ef292bb2e9a636c1d63f43370afa0cdfe21a98c792bb
+  firmware.hex  cbf519e04894215492635ce0eb71197ac1a93c01ef9c2957208dc18a343daf13
+  firmware.dfu  0c906a3c43f5110c95926ac511711c2c6464aaf45961b876cb418ab5484540de
+  firmware.elf  f52fd1cac720ecd31232f094d9267356b81a9d9de145a288f13284fc4483190f
+  firmware.map  6284350b2a931f581c1baf563469d7674c306076e70dc7a46c271f07f172a338
+
+Static checks:
+  smartcar_user_cmodule present in moduledefs.h: yes
+  test_user_cmodule retained: yes
+  ticker/ADC_Group/encoder type symbols present in firmware.elf: yes
+  smartcar GC root pointers present: yes
+  hardware test performed: no

@@ -1,0 +1,41 @@
+Firmware version: V2.0
+Build date: 2026-09-18
+MicroPython source: /home/ku/src/micropython
+MicroPython Git commit: 52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+Board: WEACTSTUDIO_MINI_STM32H743
+MCU: STM32H743VIT6 / STM32H743xx
+Compiler: arm-none-eabi-gcc 14.2.1 20241119
+Build command:
+  cd ~/src/micropython/ports/stm32
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 -j2
+
+V2.0 correction:
+  Fixed OverflowError when PA0/PA1 selects the 32-bit TIM2 encoder.
+  Cause: unsigned 0xffffffff could not pass MicroPython MP_ARG_INT on a 32-bit target.
+  Fix: use ARR 0x7fffffff and calculate encoder wrap using the actual ARR modulus.
+
+Link result:
+  text: 411876 bytes
+  data: 80 bytes
+  bss: 32296 bytes
+  total dec: 444252 bytes
+
+DFU inspection:
+  DfuSe v1
+  USB VID:PID 0483:DF11
+  Element start: 0x08000000
+  Element size: 411960 bytes
+
+SHA-256:
+  firmware.bin  9846c3bdb2f37727119301c746ed110bc2f40803f1e7b8589b8e33bec545d620
+  firmware.hex  c2d4ed07b2c5d08d6dc71bba3b68cbb6f19a3534e520e54222cc3bf7e3f2c45a
+  firmware.dfu  4c321651b7e80ed4b2e0b57ec5666f9c8797f2fce0ab9af352384aec4440dbb3
+  firmware.elf  592f981aceea4adb418acbed1f1752e3218d9a9eb639a1239853cb12c89ae5da
+  firmware.map  eb81ef365548c72d6a559c38d9f0656005c8d5798c5f967024d1437a62bb8d64
+
+Static checks:
+  smartcar_user_cmodule present in moduledefs.h: yes
+  test_user_cmodule retained: yes
+  ticker/ADC_Group/encoder type symbols present in firmware.elf: yes
+  smartcar GC root pointers present: yes
+  hardware test performed: no

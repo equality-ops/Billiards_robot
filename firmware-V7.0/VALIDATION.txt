@@ -1,0 +1,20 @@
+firmware-V7.0 静态检查记录
+================================================================================
+日期：2026-09-19
+状态：源码已修改并检查；未执行 make；未进行硬件验证。
+
+[PASS] modsmartcar.c 中 smartcar_init0(void) 只有一个定义。
+[PASS] mpconfigboard.h 中 MICROPY_PORT_INIT_FUNC 只有一个定义。
+[PASS] smartcar 的三组 MP_REGISTER_ROOT_POINTER 仍存在。
+[PASS] smartcar_init0() 清空 ticker、timer owner、EXTI encoder 三组状态。
+[PASS] ticker 默认映射仍为 TIM12/TIM13/TIM14/TIM15。
+[PASS] encoder 默认映射仍为 TIM2/TIM3/TIM8/TIM1。
+[PASS] machine.IIC 未重新注册。
+[PASS] source 快照未包含 .v5-backup/.v6-backup 文件。
+[PASS] 发布目录没有复制旧固件文件冒充 V7。
+
+待用户完成：
+[TODO] 运行 build_firmware.sh。
+[TODO] 确认编译产生 firmware.bin/hex/dfu/elf/map。
+[TODO] 烧录真实核心板。
+[TODO] 连续多次软复位运行 smartcar_soft_reset_test.py。

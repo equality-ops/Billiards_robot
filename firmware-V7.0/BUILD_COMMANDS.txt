@@ -1,0 +1,21 @@
+firmware-V7.0 用户自行编译命令
+================================================================================
+本目录创建时没有运行 make，也没有放入旧版本固件冒充 V7。
+在 Ubuntu/WSL 终端运行：
+
+bash /mnt/d/Users/billiards_robot/firmware-V7.0/build_firmware.sh
+
+脚本核心命令：
+cd ~/src/micropython/ports/stm32
+make BOARD=WEACTSTUDIO_MINI_STM32H743 clean
+make BOARD=WEACTSTUDIO_MINI_STM32H743 -j2
+
+编译完成后复制：
+cp -f build-WEACTSTUDIO_MINI_STM32H743/firmware.bin /mnt/d/Users/billiards_robot/firmware-V7.0/
+cp -f build-WEACTSTUDIO_MINI_STM32H743/firmware.hex /mnt/d/Users/billiards_robot/firmware-V7.0/
+cp -f build-WEACTSTUDIO_MINI_STM32H743/firmware.dfu /mnt/d/Users/billiards_robot/firmware-V7.0/
+cp -f build-WEACTSTUDIO_MINI_STM32H743/firmware.elf /mnt/d/Users/billiards_robot/firmware-V7.0/
+cp -f build-WEACTSTUDIO_MINI_STM32H743/firmware.map /mnt/d/Users/billiards_robot/firmware-V7.0/
+
+clean 会删除旧中间文件，确保改过的 C/头文件重新编译。
+-j2 表示最多并行执行两个编译任务，不改变固件功能。

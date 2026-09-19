@@ -1,0 +1,43 @@
+STM32H743 MicroPython firmware-V3.0 构建信息
+============================================================
+构建日期：2026-09-18
+目标板卡：WEACTSTUDIO_MINI_STM32H743
+目标 MCU：STM32H743VIT6
+MicroPython 提交：52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+ARM GCC：arm-none-eabi-gcc 14.2.1 20241119
+GNU Make：4.4.1
+Python：3.14.4
+
+构建命令：
+  cd ~/src/micropython/ports/stm32
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 clean
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 -j2
+
+链接结果：
+  text = 414856 bytes
+  data = 80 bytes
+  bss  = 32296 bytes
+  firmware.bin = 414936 bytes
+  DFU 写入起始地址 = 0x08000000
+
+V3.0 新增/调整：
+1. 保留并继续编译 smartcar 与 test 两个 C 扩展模块。
+2. 在 machine 原生模块中增加 machine.pinmap([group])。
+3. 在 machine 原生模块中增加 machine.IIC，作为 machine.I2C 的同类型别名。
+4. 固定并整理 UART1～UART8、SPI2/SPI4、I2C1/I2C2 的板级默认引脚。
+5. 增加 UART/SPI/I2C/ADC/PWM 等易读 pins.csv 别名。
+6. 推荐 PWM0=PD14(TIM4_CH3)、PWM1=PD15(TIM4_CH4)。
+7. SPI1 与 SPI3 在 machine.SPI 中设为保留，避免破坏板载存储资源。
+8. SPI4 默认软件片选改为 PE4，避开 smartcar 编码器 PE9/PE11。
+9. UART3 改为 PD8/PD9，UART4 改为 PD1/PD0，增加 UART8=PE1/PE0。
+10. 修正 UART5 默认方向：TX=PB13、RX=PB12。
+
+静态验证：
+- 编译、链接、BIN/HEX/DFU 生成成功。
+- firmware.map 与 firmware.elf 中存在 machine_board_pinmap_obj。
+- machine_i2c_type 存在，因此 machine.IIC 别名被链接进固件。
+- DFU 文件有效，单个元素地址为 0x08000000。
+
+仍需硬件验证：
+- 烧录后在 REPL 执行 import machine; print(machine.pinmap())。
+- 逐项连接实际外设验证 UART/SPI/I2C/ADC/PWM 电气与时序。

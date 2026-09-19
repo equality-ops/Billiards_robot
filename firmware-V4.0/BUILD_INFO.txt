@@ -1,0 +1,32 @@
+STM32H743 MicroPython firmware-V4.0 构建信息
+============================================================
+构建日期：2026-09-18
+目标板卡：WEACTSTUDIO_MINI_STM32H743
+目标 MCU：STM32H743VIT6
+MicroPython 提交：52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+ARM GCC：arm-none-eabi-gcc 14.2.1 20241119
+GNU Make：4.4.1
+Python：3.14.4
+
+构建命令：
+  cd ~/src/micropython/ports/stm32
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 clean
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 -j2
+
+链接结果：
+  text = 414832 bytes
+  data = 80 bytes
+  bss  = 32296 bytes
+  firmware.bin = 414912 bytes
+  DFU 写入起始地址 = 0x08000000
+
+V4.0 修复：
+1. machine.pinmap("PWM") 的 ALL 表含 43 项。
+2. V3.0 中 MACHINE_BOARD_MAX_TUPLE_ITEMS 错误设为 40。
+3. machine.pinmap() 也会创建 PWM 表，所以无参数调用同样报错。
+4. V4.0 将上限提高到 64，留有后续扩展空间。
+5. UART、SPI、I2C/IIC、ADC、PWM 的引脚分配没有改变。
+
+保留功能：machine.pinmap([group])、machine.IIC、smartcar、test。
+静态验证：完整 clean build、链接以及 BIN/HEX/DFU 生成成功。
+硬件验证：烧录后重点确认 machine.pinmap() 和 machine.pinmap("PWM") 不再抛出异常。

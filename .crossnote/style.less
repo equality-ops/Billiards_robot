@@ -1,0 +1,186 @@
+
+/* Please visit the URL below for more information: */
+/*   https://shd101wyy.github.io/markdown-preview-enhanced/#/customize-css */
+
+/* ============================================================================
+ *  导出 PDF 防「分页乱套」配置
+ *
+ *  原理：Markdown 没有页的概念，分页是导出引擎（Chromium 打印）按纸张尺寸
+ *        切出来的。所以只需要告诉浏览器三件事：
+ *          1. 纸多大、边距多少         → @page
+ *          2. 哪些元素不许被拦腰截断    → break-inside: avoid
+ *          3. 哪些元素不许贴着页边孤行  → break-after / orphans / widows
+ *        这三件事做好，表格被切一半、代码块被裁掉、标题孤零零留在页尾
+ *        这类问题就都不会出现了。
+ *
+ *  注意：预览窗口宽度和 A4 纸宽不同，所以「分页发生在第几行」在预览里
+ *        永远无法精确预测。要验证真实分页，用预览中右键 → Open in Browser
+ *        → Ctrl+P，打印预览里的分页线就是最终 PDF 的分页线。
+ * ========================================================================== */
+
+
+/* ----------------------------------------------------------------------------
+ *  1. 纸张尺寸与页边距
+ *     必须写在最外层，不能放进任何选择器内部（CSS 规范限制）
+ * -------------------------------------------------------------------------- */
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm 16mm;   /* 上 右 下 左，左右要相等，否则装订边不好看 */
+}
+
+
+/* ----------------------------------------------------------------------------
+ *  2. 预览与导出共用的分页规则
+ *     下面这些属性在屏幕上不会有任何视觉副作用，可以放心全局生效，
+ *     好处是预览里就能看出「哪些块是绑在一起不被拆开的」。
+ * -------------------------------------------------------------------------- */
+.markdown-preview.markdown-preview {
+
+  /* ---------- 标题：禁止标题落在页面最后一行（孤行） ---------- */
+  h1, h2, h3, h4, h5, h6 {
+    break-after: avoid;
+    page-break-after: avoid;   /* 旧写法，Chromium 两个都认，写上更保险 */
+    break-inside: avoid;
+  }
+
+  /* ---------- 章节另起一页（按需开启） ----------
+   * 说明书一般让每个一级标题从新页开始。不需要的话保持注释即可。
+   */
+  // h1 {
+  //   break-before: page;
+  //   page-break-before: always;
+  // }
+
+  /* ---------- 段落与列表：避免单行被丢在页尾 / 页首 ---------- */
+  p, li, dd, dt, figcaption {
+    orphans: 3;   /* 页面底部至少留 3 行 */
+    widows: 3;    /* 页面顶部至少留 3 行 */
+  }
+
+  /* ---------- 表格：防溢出 + 跨页时表头自动重复 ---------- */
+  table {
+    width: 100%;
+    max-width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;        /* 关键：不让长内容把列撑爆纸面 */
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    break-inside: auto;         /* 长表格允许跨页，不要整表推到下一页 */
+  }
+
+  thead {
+    display: table-header-group;   /* 表格跨页时，表头在每页顶部自动重复 */
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  tr, th, td {
+    break-inside: avoid;        /* 表格的「行」不能被拆到两页 */
+    page-break-inside: avoid;
+  }
+
+  /* ---------- 代码块：允许换行、允许跨页，但不许溢出纸面 ---------- */
+  pre, code, .md-fences {
+    white-space: pre-wrap;         /* 长行自动折行，否则会超出纸宽被裁掉 */
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    break-inside: auto;            /* 长代码允许跨页；若设 avoid，整块会被推走留大片空白 */
+    overflow: visible !important;  /* 覆盖编辑器的横向滚动容器，否则打印时内容被裁 */
+    max-width: 100%;
+  }
+
+  pre code {
+    white-space: inherit;
+    word-break: inherit;
+    overflow-wrap: inherit;
+  }
+
+  /* ---------- 图片 / 公式 / 引用：整块保持完整，不被拆开 ---------- */
+  img, figure, svg, .katex-display, .mathjax-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    max-width: 100%;
+    height: auto;
+  }
+
+  blockquote {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* ---------- 手动分页工具类 ----------
+   * 用法：在 md 里写  <div class="pagebreak"></div>
+   * 或直接用 MPE 命令：Ctrl+Shift+P → Markdown Preview Enhanced: Insert Page Break
+   */
+  .pagebreak, .page-break, [data-pagebreak] {
+    break-before: page;
+    page-break-before: always;
+    height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* ---------- 强制整块不拆页的工具类 ----------
+   * 用法：<div class="keep-together"> 一大段不想被拆开的内容 </div>
+   * 内容很长时慎用，会产生大片空白。
+   */
+  .keep-together {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+
+  /* --------------------------------------------------------------------------
+   *  3. 只在导出 PDF 时生效的部分（不影响你的预览外观）
+   * ------------------------------------------------------------------------ */
+  @media print {
+
+    /* 正文基准字号。调大 = 每页内容变少、页数变多 */
+    font-size: 14pt;
+    line-height: 1.75;
+    color: #000;
+
+    /* 必须显式指定中文字体，否则 Chromium 可能回退成宋体，字重也会怪 */
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+
+    /* 打印时去掉圆角/阴影这类屏幕装饰，避免出现灰色脏边 */
+    pre, code, .md-fences {
+      border-radius: 0;
+      background: #f6f8fa;
+      border: 1px solid #d0d7de;
+    }
+
+    /* 链接显示完整 URL（技术文档常需要，不需要就注释掉） */
+    // a[href^="http"]::after {
+    //   content: " (" attr(href) ")";
+    //   font-size: 0.85em;
+    //   color: #57606a;
+    //   word-break: break-all;
+    // }
+
+    /* 页内不断开的长链接 */
+    a {
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+
+/* ----------------------------------------------------------------------------
+ *  4. 【可选】让预览窗口显示成 A4 纸的样子
+ *     想要就在预览里直接看到近似纸宽和页边距，取消下面整段的注释即可；
+ *     觉得预览变窄、出现横向滚动条就重新注释掉。此段不影响导出的 PDF。
+ * -------------------------------------------------------------------------- */
+@media screen {
+  .markdown-preview.markdown-preview {
+    box-sizing: border-box;
+    max-width: 210mm;          /* A4 宽度 */
+    margin: 0 auto;
+    padding: 18mm 16mm;        /* 与上面 @page 的 margin 保持一致 */
+    background: #fff;
+    box-shadow: 0 0 10px rgba(0, 0, 0, .12);
+  }
+}

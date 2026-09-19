@@ -1,0 +1,22 @@
+firmware-V7.0 CHANGELOG
+================================================================================
+日期：2026-09-19
+
+修复：
+- 修复 Thonny/Ctrl-D 软复位后重新运行 main.py 时，smartcar.ticker 误报
+  "ticker(n) is already running"。
+- 新增 smartcar_init0()，每次 MicroPython VM 初始化时清空：
+  smartcar_ticker_obj[]、smartcar_timer_owner[]、smartcar_exti_encoder[]。
+- 软复位时恢复 ADC_Group 模块级默认周期模式和平均次数。
+- 通过板卡级 MICROPY_PORT_INIT_FUNC 接入 mp_init()，没有修改 STM32 公共 main.c。
+
+保持不变：
+- V6 的所有引脚及默认定时器映射。
+- encoder/ticker 的 timer= 参数和 timer() 方法。
+- smartcar 定时器资源冲突检查。
+- machine.I2C、machine.pinmap() 修复及 test 模块。
+
+发布方式：
+- 按用户要求，本版本不代为编译。
+- 目录提供源码快照、引脚文档、示例及用户自行运行的构建脚本。
+- 运行 build_firmware.sh 后才生成并复制 V7 的 bin/hex/dfu/elf/map。
