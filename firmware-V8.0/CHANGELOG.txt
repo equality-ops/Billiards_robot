@@ -1,0 +1,12 @@
+V8.0 2026-09-19（仅源码交付）
+- 添加4路PWM+DIR MOTOR_CONTROLLER、timer选择和资源登记、关断清理。
+- 添加4键KEY_HANDLER及C扫描、IMU660RB/IMU963RA SPI2驱动。
+- 添加双WIRELESS_UART、示波器帧及调参解析；CCD入口明确未实现。
+- smartcar导出新类型，额外提供PDF的seekfree兼容入口（同一C类型）。
+- ticker.capture_list新增KEY/IMU C分发，列表替换改为原子操作。
+- 保留V7软复位修复；增加软复位起始时PWM低电平关断。
+- machine.pinmap增加MOTOR/KEY/IMU/WIRELESS；更新复用限制。
+- 新建源码快照、示例、主机静态检查、版本说明、手动构建脚本；不运行make。
+- 未更改Git历史或远端；原来的无关子模块状态和用户修改保留。
+- 支持范围/接口差异见API_COMPATIBILITY.txt；不是全系列IMU或完整CCD支持。
+- 修复100% PWM占空比在16位CCR满量程时可能溢出的边界。

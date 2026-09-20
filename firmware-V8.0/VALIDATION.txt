@@ -1,0 +1,43 @@
+V8.0 验证记录（2026-09-19）
+
+已实际执行并通过（不是固件编译）：
+1. tests/check_source.py
+   - 8个示例用Python ast.parse检查语法；未在板上运行。
+   - 对照本地stm32h743_af.csv验证PWM/编码器/SPI2/UART3/UART7复用。
+   - 检查timer=支持范围与板卡pins.csv中引脚是否导出。
+   - 默认电机/编码器/ticker共12个互不重复的TIM编号；新分配不碰USB/SWD/Flash/SD等保留脚。
+   - C文件构建清单、模块导出、软复位钩子、pinmap项数的文本检查。
+   - C分隔符平衡检查，不等价于C语法或类型检查。
+   - source快照23个文件的SHA256校验。
+2. tests/test_protocol_reference.py：7项Python参考模型测试全部通过。
+   包括示波器/调参固定帧、分段接收、噪声/错帧恢复、8通道、非法通道、数据内含帧头。
+   这是协议算法参考模型，不是C实现或UART实机测试。
+3. bash -n build_firmware.sh：通过，仅解析Shell语法，没有执行脚本。
+4. 活跃MicroPython仓库 git diff --check：通过。
+5. 活跃仓库 sha256sum -c SOURCE_SHA256SUMS.txt：23个文件一致。
+6. 本地头文件人工核查新调用的SPI/UART/Timer接口及H743 SPI/OC寄存器宏。
+
+检查中修正：
+- ticker运行时capture_list替换改为原子更新，避免旧count与新列表交错。
+- 电机100%占空比改用强制有效输出比较模式，避免16位CCR写ARR+1溢出。
+- 初次静态检查脚本误把QSTR分组名当字符串匹配；已修正检查器并重跑通过。
+
+明确没有执行：
+make、arm-none-eabi-gcc、任何C编译/链接/语法编译、固件复制、芯片擦除、烧录、电机运行。
+未生成bin/hex/dfu/elf/map。不能据此宣称源码编译通过或硬件可用。
+
+用户手动构建后的验收顺序：
+A. 导入smartcar及seekfree；machine.pinmap四个新组可查询。
+B. 断开电机动力电源，示波器检查4路PWM、频率、0/±500/±10000端点和DIR极性。
+   建议先只测信号；软复位/deinit应拉低PWM；硬件使能/急停应独立有效。
+C. 运行资源冲突示例，验证TIM2/TIM4占用拒绝；默认编码器和ticker继续可用。
+D. 外接四键测试短按/长按/清除/抖动；不要误用PC13板载K1。
+E. 核对IMU模块确为660RB或963RA，验证WHO_AM_I、轴顺序/方向、静止偏差、量程。
+   移动/断连测试status错误计数；两模块共享SPI时验证CS和错误恢复。
+F. UART3/7先做TTL回环与字节收发，再接无线模块和逐飞助手测波形/调参。
+G. Ctrl+D/Thonny软复位后重复创建各类，无已占用错误；检查旧回调不再运行。
+H. 使用逻辑分析仪测多采集对象的最坏ISR耗时，选择周期，不把C实现当成硬实时证明。
+
+待实现/条件限制：
+其他IMU660/963后缀、CCD图像采集与发送、双PWM电机模式未包含。
+没有全局native引脚锁，也没有无线BUSY流控。详见API_COMPATIBILITY.txt。

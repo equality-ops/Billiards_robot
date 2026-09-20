@@ -1,0 +1,4 @@
+本目录的检查只依赖Python标准库，绝不运行make或连接板卡。
+check_source.py检查快照中的引脚与代码集成标记、示例语法和哈希。
+test_protocol_reference.py为协议Python参考模型；未执行C，不代表C驱动经过测试。
+命令与结果见BUILD_COMMANDS.txt和VALIDATION.txt。

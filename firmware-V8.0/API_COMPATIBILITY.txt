@@ -1,0 +1,78 @@
+V8.0 API 与参考PDF的对应关系（源码版，未编译/未上板验证）
+
+导入：
+ from smartcar import ticker, encoder, MOTOR_CONTROLLER, KEY_HANDLER, IMU660RX, IMU963RX, WIRELESS_UART
+ PDF中的 from seekfree import ... 也可用：五个新类在seekfree中导出相同C类型。
+ seekfree不包含PDF其他尚未移植的类；ticker/encoder仍从smartcar导入。
+
+1. MOTOR_CONTROLLER(index, freq, duty=0, invert=False, *, timer=None)
+ index=0..3，或使用PWM_D14_DIR_D15 / PWM_A2_DIR_A3 / PWM_B8_DIR_D3 / PWM_B9_DIR_D5。
+ 默认TIM4/5/16/17，具体脚位见PIN_ASSIGNMENT.txt。
+ freq=1..100000Hz，duty=-10000..10000；正负表示方向，绝对值表示占空比万分比。
+ duty()读取、duty(value)设置；timer()返回实际TIM编号；deinit()关断并释放。
+ info()/help()输出信息；MOTOR_CONTROLLER.help()也可直接调用。
+ 只实现用户指定的PWM+DIR，不实现PDF的双PWM驱动模式；不伪造RT1021引脚常量。
+ timer参数仅在对应PWM引脚有该TIM复用时有效。已有smartcar占用会报错。
+ 默认占空比为0不主动转动；构造时传入非零duty会立即驱动，请谨慎。
+ 构造/销毁在主循环完成。软复位先拉低PWM，然后由STM32公共清理关闭定时器。
+ 反向前必须先停转，未实现驱动芯片专用死区、限流、闭环或硬件急停。
+
+2. KEY_HANDLER(period)
+ period=1..100ms，为计划调用capture的周期；本类不自行启动定时器。
+ PC0/PC1/PC2/PC3，接地按下；扫描依靠ticker.capture_list(key)或周期性capture()。
+ capture()更新内部C状态；get()返回四项状态快照；read()先capture后返回快照。
+ 状态0=无事件，1=短按释放，2=长按；消抖100ms、长按500ms，依据实际ticks_ms计算。
+ clear()清全部，clear(1..4)清指定键；长按未释放时状态2不可清除。
+ get_period()/deinit()/info()/help()可用。
+ 重要：与PDF示例里“获取一次列表后一直观察”的写法不同，此移植get()每次返回新快照，
+ 必须在主循环重新调用get()，不可期望旧列表自动变化。避免在IRQ里改写用户可resize的列表。
+ 请让ticker.start(period)与period相同；漏扫描无法恢复未观察到的短脉冲。
+ 板上K1=PC13，不在这四个外接键内。
+
+3. IMU660RX(capture_div=1) / IMU963RX(capture_div=1)
+ 当前分别支持IMU660RB（LSM6DSR）/IMU963RA（LSM6DSR+QMC5883L）。
+ RX是接口系列名，不代表任意后缀传感器都使用相同寄存器。其他型号尚未移植，需另核对型号。
+ SPI2 PB13/PB14/PB15；CS分别PB12/PE4。两实例可共用总线，软件锁防止采集中嵌套访问。
+ capture_div=1..65535；capture()/ticker每触发div次才采集；read()强制采集一次。
+ get()取缓存快照；返回[ax,ay,az,gx,gy,gz]，963附加[mx,my,mz]，均原始有符号16位数。
+ 新建后缓存为0，须完成采集；get()不会发起SPI访问。
+ status()返回(samples, errors, mag_updates, last_errno)，失败时保留上次数据。
+ samples是成功读取次数，不代表传感器每次都产生新数据；mag_updates是磁力计更新次数。
+ 当前加速度52Hz/±8g，陀螺仪208Hz/±2000dps；更快ticker不会提高物理输出数据率。
+ 未提供姿态融合、标定、角度或SI单位换算；安装方向和零偏需用户标定。
+ init/deinit/read/手动capture必须前台调用。ticker内部C采集不分配堆对象、不抛异常。
+ 单SPI事务DWT超时200us且有迭代上限；一次采样包含多次事务，不是整次200us。
+ IMU初始化等待只发生前台。没有DMA，不需要DMA缓存一致性处理。
+ get()/status()会分配Python对象，请主循环调用。定时器回调只设置简单标志。
+ read失败抛OSError；ticker失败通过status报告。info()/help()/deinit()可用。
+ 已连接但尚未实例化的SPI器件CS也必须为高电平，推荐外接上拉。
+
+4. WIRELESS_UART(baudrate=460800, *, uart=3)
+ uart=3: PD8 TX/PD9 RX；uart=7: PE8 TX/PE7 RX；两路可同时创建。
+ baudrate=1200..3000000，8N1，原生UART RX缓存1024字节。
+ send_str(str)返回发送字节数。
+ send_bytearray(buffer, length)发送前length字节，返回实际字节数。
+ receive_bytearray(writable_buffer, length)非阻塞取已有数据，返回实际读取字节数。
+ send_oscilloscope(d1,...,d8)支持1..8个数字，float32小端，逐飞助手协议：
+   AA | 0x10+通道数 | checksum | 总长度(4+4*N) | N个float32
+   checksum为整帧除校验字节外的字节和低8位。
+ data_analysis()解析已有串口数据（每次最多1024字节），返回八项更新标志后清标志；
+ get_data()返回八项调参浮点缓存，未收到过的通道为0.0。
+ 调参接收帧：55 20 channel(1..8) checksum float32LE；同样sum8，校验字节按0算。
+ 使用滑动窗口从噪声/错误帧恢复。一次分析同通道多帧保留最后值，不是历史队列。
+ 原始receive与data_analysis会消费同一接收流，不可随意混用。
+ uart()/deinit()/info()/help()可用。关闭后调用收发报ENODEV。
+ 所有收发与分析放主循环；TX是有超时的阻塞写，不是零耗时或DMA异步发送。
+ 只有TX/RX，不含无线芯片驱动、射频初始化、AT设置、BUSY/RTS握手。
+ 模块双方波特率、无线信道和逐飞助手设置仍需自行正确配置。
+ send_ccd_image(index)保留入口但明确抛NotImplementedError：项目尚无CCD采集缓冲提供者。
+ 因而本版不是PDF WIRELESS_UART全部功能的完整实现。
+
+5. ticker与资源边界
+ capture_list支持原ADC_Group/encoder和新KEY_HANDLER/IMU，最多8对象。
+ 修改列表时原子发布，避免IRQ读到部分更新；不支持把MOTOR或WIRELESS放capture_list。
+ timer所有权登记协调smartcar对象，不是全系统Pin锁。native外设之后仍能重配硬件。
+ 不能同时把一个IMU挂多个ticker以获取所谓双倍采样率；共享总线会拒绝嵌套采集。
+ C驱动降低解释开销，但有界SPI轮询仍占用中断时间；多个IRQ可延迟/合并，并非绝不丢周期。
+ 以10ms起步，上板测量最坏中断耗时与控制周期，主循环处理显示/日志/无线。
+ 不在硬中断中print、分配列表、发送串口或做长运算。

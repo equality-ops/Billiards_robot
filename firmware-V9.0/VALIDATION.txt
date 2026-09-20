@@ -1,0 +1,13 @@
+V9.0 验证记录（2026-09-19）
+
+已实际运行并通过：
+1. tests/check_source.py：8个Python示例AST、引脚AF/默认timer冲突检查、模块注册/软复位钩子文本、C分隔符平衡、23个源码SHA256。
+2. 新增回归文本检查：smartcar所有C文件中没有 mp_raise_RuntimeError 调用；IMU和无线文件使用 mp_raise_msg(&mp_type_RuntimeError, ...)。
+3. tests/test_protocol_reference.py：7项Python协议参考模型测试通过，不是在执行C实现。
+4. bash -n build_firmware.sh：Shell语法检查通过，未执行构建脚本。
+5. 活动仓库 git diff --check：通过。
+6. 活动源码 sha256sum -c SOURCE_SHA256SUMS.txt：23个文件一致。
+7. 本地 py/runtime.h:274 和 py/obj.h:911 确认通用抛异常函数及RuntimeError类型声明。
+
+未执行：make、C编译/链接、烧录、硬件实测。没有创建或复制固件二进制。
+上述静态检查并不证明固件可以完整编译或硬件正常；后续构建以用户实际结果为准。

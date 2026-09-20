@@ -1,0 +1,13 @@
+firmware-V9.0 / 2026-09-19
+相对V8.0：
+1. smartcar_imu.c 的 imu_foreground 改用 mp_raise_msg(&mp_type_RuntimeError, ...)。
+2. smartcar_wireless.c 的 wireless_foreground 使用相同兼容修复。
+3. 新增针对不存在的 mp_raise_RuntimeError 调用的静态回归检查。
+4. 更新源码快照、SHA256、V9独立构建脚本和文档；引脚/定时器分配不变。
+
+原因：本地MicroPython py/runtime.h 不提供 mp_raise_RuntimeError。
+其提供 mp_raise_msg；py/obj.h 声明 mp_type_RuntimeError。
+这不是缺少STM32/CMSIS/TinyUSB依赖，不应通过关闭编译诊断掩盖。
+
+限制：未编译，不保证没有其他编译错误；未进行硬件或中断时序测试。
+原V8的API支持范围和限制见API_COMPATIBILITY.txt，不因本修复扩大。

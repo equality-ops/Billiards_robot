@@ -6,6 +6,7 @@ import time
 pwm0 = PWM("PWM0", freq=1000, duty_u16=32768)
 pwm1 = PWM("PWM1", freq=1000, duty_u16=16384)
 
+
 try:
     while True:
         time.sleep(1)

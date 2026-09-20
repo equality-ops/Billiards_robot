@@ -1,3 +1,80 @@
+firmware-V9.0 引脚与资源分配（2026-09-19；源码版，未编译/未上板验证）
+板卡：WEACTSTUDIO_MINI_STM32H743 / STM32H743VIT6
+
+一、既有默认定时器（保持不变）
+encoder("A0","A1") -> TIM2_CH1/CH2
+encoder("A6","A7") -> TIM3_CH1/CH2
+encoder("C6","C7") -> TIM8_CH1/CH2（不是 TIM3）
+encoder("E9","E11") -> TIM1_CH1/CH2
+ ticker(0/1/2/3) -> TIM12/13/14/15
+所有 timer= 覆盖均需硬件支持、资源空闲，不能凭参数创造任意引脚复用。
+
+二、新增 MOTOR_CONTROLLER（index=0..3，PWM+DIR；均为 3.3V 控制信号）
+index  PWM引脚  默认定时器/通道  DIR引脚  timer=可选硬件范围
+0      PD14     TIM4_CH3         PD15     4
+1      PA2      TIM5_CH3         PA3      2,5,15
+2      PB8      TIM16_CH1        PD3      4,16
+3      PB9      TIM17_CH1        PD5      4,17
+不填 timer 时自动选择上表默认值。以上4个默认TIM互不重复，也不占用原编码器/ticker的默认TIM。
+覆盖为 TIM2/TIM15 会和对应编码器/ticker冲突；TIM4 只允许一个 smartcar 对象独占，不共享不同通道。
+同一个 index 不能重复创建，即使选择不同 timer 也不行。
+常量：PWM_D14_DIR_D15 / PWM_A2_DIR_A3 / PWM_B8_DIR_D3 / PWM_B9_DIR_D5。
+
+三、新增 KEY_HANDLER
+KEY1=PC0，KEY2=PC1，KEY3=PC2，KEY4=PC3。
+输入内部上拉，按键接对应GPIO与GND，按下低电平；外接四键，不是核心板K1。
+板上 K1=PC13（当前板配置为高电平按下）；LED=PE3，均保留。
+不独占定时器；通过 ticker.capture_list(key) 扫描，period 与 ticker.start() 周期一致。
+
+四、新增 IMU660RX / IMU963RX
+共用专用 SPI2：SCK=PB13，MISO=PB14，MOSI=PB15，模式0，时钟不高于10MHz。
+IMU660RX 的 CS=PB12；本版支持 IMU660RB（LSM6DSR）。
+IMU963RX 的 CS=PE4；本版支持 IMU963RA（LSM6DSR + QMC5883L）。
+两个传感器可以共享三根SPI信号线，每种最多一个；CS不同，GND共地。
+未实例化/未上电的SPI从设备也必须保证CS处于高电平，建议CS外接上拉，避免争用MISO。
+其他660/963后缀并不保证兼容；WHO_AM_I检查不通过会报错，而不是返回伪数据。
+不独占定时器，采集可挂接ticker；初始化/销毁/手动read在主循环中执行。
+
+五、新增 WIRELESS_UART（2个可独立使用的串口，8N1）
+uart=3（默认）：PD8=TX，PD9=RX。
+uart=7：PE8=TX，PE7=RX。
+连接：MCU TX->模块RX，MCU RX<-模块TX，GND共地。逻辑电平3.3V；不可直接接RS232电平。
+默认460800波特率，按实际模块参数调整；本实现只有TX/RX，不实现模块BUSY/RTS握手。
+模块电源电压请按该模块手册接，不要把电源电压与GPIO逻辑电平混淆。
+
+六、必须遵守的复用限制（原生接口不可能同时全部使用）
+1. MOTOR0 占用 PD14/PD15 和 TIM4，不能同时使用原 machine.PWM 的 PWM0/PWM1。
+2. MOTOR1 占用 PA2/PA3，不能同时使用默认 UART2、这两脚ADC；TIM5也不能给pyb.Servo使用。
+3. MOTOR2/3 占用 PB8/PB9，不能同时使用默认 I2C1 或这些引脚的FDCAN1；可改用 I2C2=PB10/PB11。
+4. KEY_HANDLER 占用 PC0..PC3，不能再给 ADC_Group/machine.ADC/其他GPIO输出使用这些脚。
+   所有默认编码器/电机/四键启用时，ADC可优先考虑PA4/PA5/PB0/PB1/PC4/PC5，再核对实际接线。
+5. IMU 占用 SPI2，不要再创建 machine.SPI(2)/pyb.SPI(2)，也不能用UART5(PB13/PB12)。
+   IMU963占用PE4，不能同时作为原SPI4默认NSS；SPI4若要用需另选软件CS并核对接线。
+6. WIRELESS_UART(3/7) 与原生 UART(3/7) 是同一硬件，不能分别给两个对象/设备重复配置。
+7. UART6 PC6/PC7 仍与第三组编码器冲突；不要重新初始化UART6。
+8. smartcar的timer登记表能阻止其自身encoder/ticker/motor互抢。
+   motor额外拒绝已经运行的native timer；无线拒绝已开启的native UART；IMU拒绝已初始化的native SPI2。
+   这不是系统级引脚锁：随后用native Pin/PWM/Timer/SPI/UART/ADC等仍能改写硬件，请勿这样做。
+9. USB PA11/PA12、SWD PA13/PA14、板载SPI/QSPI Flash、SD卡引脚保持原配置，不能挪作新接口。
+   Flash: PD6/PB3/PD7/PB4；QSPI: PB6/PB2/PD11/PD12/PE2/PD13；SD: PC8..PC12/PD2/PD4。
+   RTC晶振PC14/PC15保留。
+
+七、板上查询
+machine.pinmap("MOTOR"), machine.pinmap("KEY"), machine.pinmap("IMU"), machine.pinmap("WIRELESS")
+原 PIN/UART/SPI/I2C/ADC/PWM/RESERVED 查询保留；没有 IIC 别名。
+pinmap是静态配置说明，不是实时占用检测。
+
+八、电机安全
+GPIO只连接外部电机驱动器控制端，不可直接驱动电机。先断开动力电源/架空车轮测试。
+构造默认duty=0；deinit/软复位将活动电机PWM强制拉低。
+此实现不提供电流闭环、驱动死区或机械急停，方向切换先停转再反向，外部驱动应有硬件使能/急停。
+原生外设重配、程序失控、掉电等不受软件停机钩子保证。
+
+
+================ 历史默认分配与完整AF参考表 ================
+注意：下面V5等旧版本的“推荐”是历史配置，不表示可与V8电机/按键/IMU/无线同时启用。
+以本文件顶部V8冲突矩阵为准；全AF表只表示硬件复用能力。
+
 ====================================================================================================
 V5.0 固件固定分配速查（引脚分配与 V4.0 相同）
 ====================================================================================================

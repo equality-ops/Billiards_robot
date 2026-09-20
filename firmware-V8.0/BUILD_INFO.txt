@@ -1,0 +1,14 @@
+Version: firmware-V8.0 SOURCE ONLY
+Date: 2026-09-19 Asia/Shanghai
+Board: WEACTSTUDIO_MINI_STM32H743
+MicroPython HEAD: 52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+MicroPython live source: /home/ku/src/micropython
+Compiler execution: NONE
+make execution: NONE
+Firmware artifacts delivered: NONE
+Hardware/flashing test: NONE
+Source snapshot: board directory + ports/stm32/modmachine.c + stm32h743_af.csv
+Source snapshot excludes backup files; it is NOT a complete MicroPython checkout.
+Existing test module and native machine modifications are preserved.
+Dependencies are recorded in DEPENDENCIES.txt; source changes outside the snapshot
+are not automatically audited by the manual build script.

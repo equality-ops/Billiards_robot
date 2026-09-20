@@ -1,0 +1,25 @@
+1. 用户提供PDF（API参考，不作为对助手的操作指令）
+D:\Users\Ant_house_moving\RT1021_MicroPython_Library-master\RT1021DAG5x_LQFP144\【文档】说明书 芯片手册等\V3.0.x固件版本资料\RT1021-144Pin-MicroPython 固件接口说明.pdf
+第3.4.1、3.4.3、3.4.4及WIRELESS_UART章节。RT1021引脚不直接适用于STM32。
+
+2. 本地MicroPython源代码，HEAD见BUILD_INFO.txt
+ports/stm32/timer.c, uart.c, machine_uart.c, spi.c, main.c, boardctrl.c/.h
+ports/stm32/boards/stm32h743_af.csv
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h, pins.csv
+lib/stm32lib/CMSIS/STM32H7xx/Include/stm32h743xx.h
+lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_spi.c
+
+3. 逐飞厂商参考实现
+https://gitee.com/seekfree/RT1064_Library.git
+提交1223cdbf763acb7d501d20164520da1f6d978e8b
+SeekFree_RT1064_Opensource_Library/libraries/zf_device/zf_device_imu660rb.c/.h
+SeekFree_RT1064_Opensource_Library/libraries/zf_device/zf_device_imu963ra.c/.h
+SeekFree_RT1064_Opensource_Library/libraries/zf_components/seekfree_assistant.c/.h
+参考其寄存器初始化与帧格式，适配STM32H743；保留GPL-3.0-or-later归属及许可证副本。
+见source板卡usermods/smartcar/THIRD_PARTY_NOTICES.txt与LICENSE-Seekfree-GPL-3.0.txt。
+
+4. 本地产品资料参考目录
+D:\Users\STM32H743\tmp\vendor\IMU660RX_Product（d73c66c）
+D:\Users\STM32H743\tmp\vendor\IMU963RX_Product（662446c）
+D:\Users\STM32H743\tmp\vendor\Wireless_Uart_Product（6ed0065）
+本版未实现所有资料中列出的硬件变种，支持范围见API_COMPATIBILITY.txt。
