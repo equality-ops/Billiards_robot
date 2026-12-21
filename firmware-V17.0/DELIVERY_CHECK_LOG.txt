@@ -1,0 +1,9 @@
+PASS: all 845 pre-existing project/release files preserved byte-for-byte
+PASS: exactly one firmware overlay file changed; all 25 live files equal delivered source snapshot
+PASS: source, reference and firmware SHA256 manifests
+PASS: new BIN differs from V16 and contains reload-v17 plus transfer-phase diagnostics
+PASS: actual V17 ARM compile/link and artifact validation; no warnings/errors in successful build log
+PASS: required delivery documents/example and manual build script syntax
+NOT RUN: board flashing, physical TOF ranging, I2C waveform and IRQ timing validation
+BIN bytes: 434396
+BIN SHA256: 308414dc5cd77343999ceb4865ad38c17a901d0998df220145abd11883d6e1df

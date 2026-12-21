@@ -1,0 +1,12 @@
+V10.0 - 2026-09-20
+
+- MOTOR1: PA2/PA3 + TIM5 -> PE5/PE6 + TIM15。
+- UART2继续使用PA2/PA3，smartcar默认资源不再占用这两个引脚。
+- 第三组编码器: PC6/PC7 + TIM8 -> PE10/PE15 + EXTI10/EXTI15软件x4解码。
+- PC6/PC7保留给UART6；smartcar.encoder显式拒绝C6/C7，不会重配UART6引脚。
+- ticker(3): TIM15 -> TIM6；TIM7保持空闲。
+- 软件编码器改为A/B两相双边沿完整状态转移表，并在构造失败时回滚已注册EXTI。
+- machine.pinmap增加ENCODER、TICKER资源说明并更新MOTOR1。
+- 新增examples/10_encoder3_exti.py，更新MOTOR示例、引脚总表和静态测试。
+
+未执行：make、C编译、链接、烧录、上板功能/频率/方向验证。

@@ -1,0 +1,12 @@
+V17 手动构建，不刷写：
+PowerShell:
+  wsl -d Ubuntu -u ku -- bash /mnt/d/Users/billiards_robot/firmware-V17.0/build_firmware.sh
+
+活动源码默认 /home/ku/src/micropython，可用 MICROPYTHON_SRC 指定已有同版本源树。
+脚本不会覆盖活动源码；先检查 HEAD、25 文件快照/活动源哈希、参考驱动哈希及 6 个实际依赖。
+先运行静态检查、参考测试、实际 C+UBSan 模拟和负向回归，再编译 ARM。
+独立构建目录 ports/stm32/build-WEACTSTUDIO_MINI_STM32H743-V17.0；首次必须为新目录。
+成功产物先暂存并验证 BIN/HEX/DFU/ELF 一致性，再发布到本版本目录并写 BUILD_COMPLETED.txt。
+重跑会更新 V17 自己的日志/成功产物；旧完成标记会改名保存，失败不会保留虚假的当前完成标记。
+任何哈希不符应检查用户修改，不应强制覆盖。source 是 25 文件覆盖快照，不是完整上游源码。
+不清理任何旧版本、不 git reset/clean/push、不烧录。

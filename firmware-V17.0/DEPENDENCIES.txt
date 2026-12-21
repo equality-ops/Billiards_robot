@@ -1,0 +1,6 @@
+2b7495b8535bdcb306dac29b9ded4cfb679d7e5c lib/CMSIS_5
+45dab712ad84f8cbbf2b7bfc089c19088507df6f lib/CMSIS_6
+0bebf8b8c7f07abe3571ded48a11aa907a1ffb20 lib/mbedtls
+ee4bb8ff139e24c42b739935fbd8ec7c4d061e02 lib/micropython-lib
+07619754261b571fb2f7c9f36ab94c203880d9fb lib/stm32lib
+b549ac1d84cbbe550c9590951e2290098b3fb16c lib/tinyusb

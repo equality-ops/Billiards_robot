@@ -1,0 +1,17 @@
+请在WSL Ubuntu终端手动执行（本次助手没有替你执行）：
+
+bash /mnt/d/Users/billiards_robot/firmware-V11.0/build_firmware.sh
+
+脚本将校验MicroPython主提交、活动源码SHA256和依赖子模块提交，然后运行：
+  cd ~/src/micropython/ports/stm32
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 BUILD=build-WEACTSTUDIO_MINI_STM32H743-V11.0 clean
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 BUILD=build-WEACTSTUDIO_MINI_STM32H743-V11.0 -j2
+
+所有5种产物都存在后才复制firmware.bin/hex/dfu/elf/map到V11目录。
+脚本不会烧录、擦除芯片、下载网络依赖、重置Git或复制V10旧固件。
+clean只作用于专用V11构建目录。
+
+仅运行静态检查（不会编译）：
+  python3 /mnt/d/Users/billiards_robot/firmware-V11.0/tests/check_source.py
+  python3 /mnt/d/Users/billiards_robot/firmware-V11.0/tests/test_protocol_reference.py
+  bash -n /mnt/d/Users/billiards_robot/firmware-V11.0/build_firmware.sh

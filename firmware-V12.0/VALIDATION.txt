@@ -1,0 +1,38 @@
+firmware-V12.0 验证记录（2026-09-28）
+
+1. 静态源码/打包检查：通过
+   python firmware-V12.0/tests/check_source.py
+   - 14个Python示例AST通过
+   - I2C2 PB10/PB11 AF与板级引脚导出通过
+   - DL1X/TCA9548A API、地址范围、软复位清理和ticker C分派检查通过
+   - 25文件源码快照SHA256通过
+   - 固件产物集合与构建脚本规则通过
+
+2. Python参考测试：通过
+   - 无线协议参考模型：7项通过
+   - TCA通道掩码/TOF参数边界：3项通过
+   这些测试没有执行C驱动或访问硬件。
+
+3. 依赖提交：通过
+   CMSIS_5、CMSIS_6、mbedtls、micropython-lib、stm32lib、tinyusb均与DEPENDENCIES.txt一致。
+
+4. 构建脚本语法：通过
+   bash -n firmware-V12.0/build_firmware.sh
+   脚本使用独立build-WEACTSTUDIO_MINI_STM32H743-V12.0目录，不执行make clean。
+
+5. C编译与链接：通过
+   make BOARD=WEACTSTUDIO_MINI_STM32H743 BUILD=build-WEACTSTUDIO_MINI_STM32H743-V12.0 -j2
+   已生成并复制firmware.bin/hex/dfu/elf/map；随后再次运行make确认构建目录为最新状态。
+
+6. DFU容器解析：通过
+   DfuSe v1，起始地址0x08000000，元素大小430896字节，VID:PID 0483:DF11。
+
+7. 固件SHA256：通过
+   FIRMWARE_SHA256SUMS.txt与V12目录内5个产物一致。
+
+8. 未执行
+   - 未烧录核心板。
+   - 未连接TCA9548A或VL53L4CD。
+   - 未验证I2C波形、通道切换、测距精度、多个传感器长时间稳定性或中断最坏耗时。
+
+结论：静态检查、参考测试、依赖检查、构建链接、打包与DFU容器检查完成；硬件功能仍需用户上板验证。

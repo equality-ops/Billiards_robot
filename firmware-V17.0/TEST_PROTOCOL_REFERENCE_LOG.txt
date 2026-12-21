@@ -1,0 +1,12 @@
+test_eight_channels_latest_wins (__main__.ProtocolReferenceTests.test_eight_channels_latest_wins) ... ok
+test_float_payload_can_contain_header (__main__.ProtocolReferenceTests.test_float_payload_can_contain_header) ... ok
+test_golden_parameter (__main__.ProtocolReferenceTests.test_golden_parameter) ... ok
+test_golden_scope_frame (__main__.ProtocolReferenceTests.test_golden_scope_frame) ... ok
+test_invalid_channel (__main__.ProtocolReferenceTests.test_invalid_channel) ... ok
+test_noise_corruption_resync (__main__.ProtocolReferenceTests.test_noise_corruption_resync) ... ok
+test_split_frame (__main__.ProtocolReferenceTests.test_split_frame) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.001s
+
+OK

@@ -1,0 +1,7 @@
+PASS: all 735 pre-existing release/application/root-document files unchanged
+PASS: 25/25 V16 source snapshot files match the active WSL source and manifest
+PASS: dedicated V16 build compiled smartcar_tof.c and linked firmware.elf; no compiler warning/error diagnostics
+PASS: all 5 delivered artifacts match the V16 WSL build outputs
+PASS: normal C mock logs contain no UBSan runtime errors; historical-defect mutation failure is intentional
+PASS: WSL Git changed-path listing remains unchanged (only existing TOF file content edited)
+INFO: V16 BIN identical to V15 BIN: False

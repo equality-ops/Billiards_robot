@@ -1,0 +1,11 @@
+Firmware: V17.0
+Board: WEACTSTUDIO_MINI_STM32H743
+MCU: STM32H743VIT6
+Source: /home/ku/src/micropython
+HEAD: 52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+Build directory: build-WEACTSTUDIO_MINI_STM32H743-V17.0
+Started: 2026-10-17T15:09:40+08:00
+arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+Python 3.14.4
+25-file overlay, not a full MicroPython repository. No flash/hardware test.

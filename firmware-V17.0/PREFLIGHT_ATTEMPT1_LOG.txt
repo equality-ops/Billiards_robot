@@ -1,0 +1,130 @@
+V17 build attempt started: 2026-10-17T15:09:01+08:00
+Source: /home/ku/src/micropython
+Output: /mnt/d/Users/billiards_robot/firmware-V17.0
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/bdev.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/board.json: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/board_init.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/deploy.md: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/machine_board.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/manifest.py: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/pins.csv: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/stm32h7xx_hal_conf.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/LICENSE-Seekfree-GPL-3.0.txt: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/THIRD_PARTY_NOTICES.txt: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/micropython.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/modsmartcar.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_extra.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_extra.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_imu.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_wireless.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/test/micropython.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/test/modtest.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/weact_stm32h743.ld: OK
+ports/stm32/boards/stm32h743_af.csv: OK
+ports/stm32/machine_uart.c: OK
+ports/stm32/modmachine.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/bdev.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/board.json: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/board_init.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/deploy.md: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/machine_board.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/manifest.py: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/pins.csv: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/stm32h7xx_hal_conf.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/LICENSE-Seekfree-GPL-3.0.txt: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/THIRD_PARTY_NOTICES.txt: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/micropython.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/modsmartcar.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_extra.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_extra.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_imu.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_wireless.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/test/micropython.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/test/modtest.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/weact_stm32h743.ld: OK
+ports/stm32/boards/stm32h743_af.csv: OK
+ports/stm32/machine_uart.c: OK
+ports/stm32/modmachine.c: OK
+LICENSE: OK
+extmod/machine_i2c.c: OK
+ports/stm32/i2c.c: OK
+ports/stm32/machine_i2c.c: OK
+LICENSE: OK
+extmod/machine_i2c.c: OK
+ports/stm32/i2c.c: OK
+ports/stm32/machine_i2c.c: OK
+PASS: example Python AST (no hardware execution)
+PASS: I2C2 PB10/PB11 AF and exported board pins
+PASS: DL1X/TCA9548A API, addresses, I2C2 binding and bounded C path
+PASS: smartcar exports and ticker.capture_list DL1X dispatch
+PASS: build inclusion and soft-reset resource cleanup hooks
+PASS: balanced C delimiters (not a compiler)
+PASS: 25-file source snapshot SHA256
+PASS: release documentation and non-clean isolated build script
+PASS: V17 deferred default, bounded notification accounting, preserved hard capture and cleanup chain
+PASS: V17 direct API, routing, exclusive ownership, TCA guards and diagnostic mode
+PASS: TOF/TCA argument enum ordering matches runtime argument table
+PASS: V17 reload transport, bounded no-SysTick wait and diagnostic fields
+test_eight_channels_latest_wins (__main__.ProtocolReferenceTests.test_eight_channels_latest_wins) ... ok
+test_float_payload_can_contain_header (__main__.ProtocolReferenceTests.test_float_payload_can_contain_header) ... ok
+test_golden_parameter (__main__.ProtocolReferenceTests.test_golden_parameter) ... ok
+test_golden_scope_frame (__main__.ProtocolReferenceTests.test_golden_scope_frame) ... ok
+test_invalid_channel (__main__.ProtocolReferenceTests.test_invalid_channel) ... ok
+test_noise_corruption_resync (__main__.ProtocolReferenceTests.test_noise_corruption_resync) ... ok
+test_split_frame (__main__.ProtocolReferenceTests.test_split_frame) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.001s
+
+OK
+test_invalid_channel (__main__.TofReferenceTests.test_invalid_channel) ... ok
+test_tca_channel_masks (__main__.TofReferenceTests.test_tca_channel_masks) ... ok
+test_timing_ranges (__main__.TofReferenceTests.test_timing_ranges) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+PASS: ten interrupts => ten callbacks; one scheduler slot per session
+PASS: bounded backlog, drop-newest and exact overflow accounting
+PASS: full global queue preserves notifications, next IRQ retries
+PASS: IRQ arrivals during running callback retained without duplicate scheduling
+PASS: actual stop invalidates pending work and releases ticker root
+PASS: old queued session cannot run after same-object restart/replacement
+PASS: stale VM ownership rejects queued jobs
+PASS: callback exception disables callback only, leaves C capture running
+PASS: self-replacement/restart, including exception, preserves new callback
+PASS: soft-reset ticker cleanup invalidates queued work before peripheral cleanup
+PASS: diagnostic counters saturate, never wrap
+PASS: actual DL1X constructor: 12 direct cases, defaults/100k/400k, start flag, channel and timing mapping
+PASS: actual DL1X constructor: legacy default and all 8 mux channels retained
+PASS: actual constructor rejects invalid frequency/I2C/channel and mixed modes before bus side effects
+PASS: actual direct constructor failure rolls back and allows retry without mux access
+PASS: actual C init uses VHV 0x40 and leaves sensor stopped until start
+PASS: 108 actual C init transaction failure/rollback cases
+PASS: wrong model never gets configuration writes
+PASS: VHV readiness timeout is bounded
+PASS: final mux-close failure also rolls back started sensor
+PASS: primary errno and phase/index/CR2 survive cleanup failure
+PASS: failed mux-close cannot publish a successful sample
+PASS: soft reset stops both sensors before roots are released
+PASS: inter-measurement math uses a non-overflowing 64-bit product
+PASS: direct init/start/read/C-capture/deinit: zero mux transactions; duplicate and mixed modes rejected
+PASS: 108 direct init fault/rollback cases, original diagnostics preserved, zero mux transactions
+PASS: direct bus-init failure and wrong model have no mux/configuration side effects
+PASS: direct capture divider/no-ready/I2C fault retain bounded C path and release lock
+PASS: direct soft reset stops sensor, clears roots and never touches TCA
+PASS: failed direct deinit releases ownership/lock and reports cleanup error
+PASS: legacy mux route still selects/closes; any mux owner excludes direct mode
+PASS: NACK wins over simultaneous STOP; successful STOP and timeout differentiated
+PASS: 72 actual-C transfer cases: 100k/400k, foreground/IRQ/masked, 1..255-byte write/read/repeated START
+PASS: TCA single-byte transfer retained
+PASS: 63 fault/timeout cases, exact phase/index/ISR/CR2 preservation, NACK+STOP priority, retry after recovery, no STOP on ARLO
+PASS: unexpected STOP, BUSY timeout, frozen-cycle-counter wait/recovery spin caps
+PASS: no lazy init in hard IRQ/masked context, init errors, cycle wraparound, invalid transfers have no MMIO side effects

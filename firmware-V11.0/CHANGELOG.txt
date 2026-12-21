@@ -1,0 +1,10 @@
+V11.0 - 2026-09-20
+
+- ENCODER2: PE10/PE15 + EXTI软件x4 -> PC6/PC7 + TIM8_CH1/CH2硬件x4。
+- encoder("C6", "C7")默认timer=8，encoder.timer()应返回8。
+- 增加UART6与C6/C7编码器的双向初始化保护：无论谁先初始化，另一方都会明确抛OSError。
+- machine.pinmap("ENCODER")更新为C6/C7/TIM8，并说明UART6共享冲突。
+- 新增ports/stm32/machine_uart.c源码快照，用板级hook在UART硬件初始化前检查冲突。
+- MOTOR、ticker、UART2、KEY、IMU和WIRELESS等V10资源分配均未修改。
+
+未执行：make、C编译、链接、烧录、上板功能/频率/方向验证。

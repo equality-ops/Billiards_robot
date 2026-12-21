@@ -1,0 +1,33 @@
+ M lib/alif-security-toolkit
+ M lib/alif_ensemble-cmsis-dfp
+ M lib/arduino-lib
+ M lib/asf4
+ M lib/axtls
+ M lib/libhydrogen
+ M lib/libmetal
+ M lib/lwip
+ M lib/mynewt-nimble
+ M lib/nrfx
+ M lib/nxp_driver
+ M lib/open-amp
+ M lib/pico-sdk
+ M lib/protobuf-c
+ M lib/psoc-edge/TARGET_KIT_PSE84_AI
+ M lib/psoc-edge/async-transfer
+ M lib/psoc-edge/core-lib
+ M lib/psoc-edge/mtb-dsl-pse8xxgp
+ m lib/psoc-edge/mtb-ipc
+ M lib/psoc-edge/mtb-srf
+ M lib/psoc-edge/se-rt-services-utils
+ M lib/psoc-edge/serial-memory
+ M lib/wiznet5k
+ M ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h
+ M ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.mk
+ M ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/pins.csv
+ M ports/stm32/machine_uart.c
+ M ports/stm32/modmachine.c
+?? ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/machine_board.c
+?? ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/machine_board.c.v7-backup
+?? ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h.v6-backup
+?? ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h.v7-backup
+?? ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/

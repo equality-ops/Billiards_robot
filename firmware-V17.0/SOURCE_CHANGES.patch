@@ -1,0 +1,268 @@
+--- a/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
++++ b/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
+@@ -1,7 +1,7 @@
+ /* SPDX-License-Identifier: GPL-3.0-or-later
+  * VL53L4CD register sequence derived from the user-supplied MicroPython driver
+  * (itself ported from Adafruit CircuitPython). TCA9548A protocol follows the
+- * device control-register format. STM32H743 adaptation: V13 lifecycle/diagnostics; V16 direct I2C2 routing and constructor argument alignment.
++ * device control-register format. STM32H743 adaptation: V13 lifecycle/diagnostics; V17 byte-reload I2C transport and transfer-phase diagnostics.
+  */
+ #include <string.h>
+ #include "py/runtime.h"
+@@ -38,6 +38,9 @@
+ // Latest failure remains available until the next VM initialization.
+ typedef struct {
+     const char *stage;
++    const char *phase; // transfer subphase; independent of sensor initialization stage
++    int byte_index; // zero based within TX or RX, -1 for address/idle
++    uint32_t cr2; // captured before error recovery
+     int channel; // -1 for direct I2C2 (no TCA channel)
+     bool direct;
+     uint16_t reg;
+@@ -131,6 +134,8 @@
+     return (uint32_t)(mp_hal_ticks_cpu() - start) >= budget;
+ }
+ 
++// mask == 0 waits for START to clear (address phase), matching i2c_start_addr.
++// CPU-cycle deadline + finite spin cap also work when HAL_GetTick cannot advance.
+ static int tof_wait(uint32_t mask, uint32_t start, uint32_t budget) {
+     const uint32_t errors = I2C_ISR_NACKF | I2C_ISR_BERR | I2C_ISR_ARLO | I2C_ISR_OVR | I2C_ISR_TIMEOUT;
+     uint32_t spins = 1000000;
+@@ -140,8 +145,12 @@
+             tof_trace.isr = isr;
+             return (isr & I2C_ISR_NACKF) ? -MP_ENODEV : -MP_EIO;
+         }
+-        if (isr & mask) {
++        if (mask ? (isr & mask) != 0 : (I2C2->CR2 & I2C_CR2_START) == 0) {
+             return 0;
++        }
++        if (isr & I2C_ISR_STOPF) {
++            tof_trace.isr = isr;
++            return -MP_EIO; // unexpected early STOP, not a successful transfer
+         }
+         if (tof_deadline_expired(start, budget)) {
+             tof_trace.isr = isr;
+@@ -153,27 +162,54 @@
+ }
+ 
+ static void tof_i2c_recover(void) {
+-    I2C2->CR2 |= I2C_CR2_STOP;
+-    uint32_t start = mp_hal_ticks_cpu();
+-    uint32_t budget = SystemCoreClock / 1000;
+-    while (!(I2C2->ISR & I2C_ISR_STOPF) && !tof_deadline_expired(start, budget)) {
+-    }
++    // Do not request STOP after losing arbitration. Recovery is bounded even
++    // when the cycle counter is stopped; it never allocates or runs Python.
++    if ((I2C2->ISR & I2C_ISR_BUSY) && !(I2C2->ISR & I2C_ISR_ARLO)) {
++        I2C2->CR2 |= I2C_CR2_STOP;
++        uint32_t start = mp_hal_ticks_cpu();
++        uint32_t budget = SystemCoreClock / 1000;
++        uint32_t spins = 100000;
++        while (!(I2C2->ISR & I2C_ISR_STOPF) && !tof_deadline_expired(start, budget) && spins--) {
++        }
++    }
++    I2C2->CR1 &= ~I2C_CR1_PE;
++    I2C2->CR2 = 0;
+     I2C2->ICR = I2C_ICR_STOPCF | I2C_ICR_NACKCF | I2C_ICR_BERRCF
+         | I2C_ICR_ARLOCF | I2C_ICR_OVRCF | I2C_ICR_TIMOUTCF;
+-    I2C2->CR1 &= ~I2C_CR1_PE;
++}
++
++// Register sequencing follows ports/stm32/i2c.c at 52b5fbcb4b79
++// (MicroPython, Copyright (c) 2016-2018 Damien P. George, MIT licensed).
++// Use one byte + RELOAD, configure START separately, check address completion,
++// then enable AUTOEND. Unlike that foreground driver, waits here use neither
++// HAL_GetTick nor pending Python callbacks, so hard ticker capture stays bounded.
++static int tof_i2c_address(uint8_t address, bool read, size_t len, bool stop,
++    uint32_t start, uint32_t budget) {
++    tof_trace.phase = read ? "read-address" : "write-address";
++    tof_trace.byte_index = -1;
+     I2C2->CR1 |= I2C_CR1_PE;
+-}
+-
+-// Bounded, polling I2C transfer. Safe in a hard ticker IRQ: no allocation,
+-// no Python call and no HAL_GetTick dependency. Payloads are limited to 255 B.
++    I2C2->CR2 = ((uint32_t)address << 1)
++        | (len > 1 ? I2C_CR2_RELOAD : 0) | (1u << I2C_CR2_NBYTES_Pos)
++        | (read ? I2C_CR2_RD_WRN : 0);
++    I2C2->CR2 |= I2C_CR2_START;
++    int ret = tof_wait(0, start, budget);
++    if (ret == 0 && stop) {
++        I2C2->CR2 |= I2C_CR2_AUTOEND;
++    }
++    return ret;
++}
++
++// One complete write, read, or repeated-START write/read. Payloads <= 255 B.
+ static int tof_i2c_txrx(uint8_t address, const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_len) {
+     tof_trace.address = address;
+     tof_trace.isr = 0;
+-    if (tx_len > 255 || rx_len > 255 || (tx_len == 0 && rx_len == 0)) {
++    tof_trace.cr2 = 0;
++    tof_trace.phase = "validate";
++    tof_trace.byte_index = -1;
++    if (address > 0x7f || tx_len > 255 || rx_len > 255 || (tx_len == 0 && rx_len == 0)
++        || (tx_len && tx == NULL) || (rx_len && rx == NULL)) {
+         return -MP_EINVAL;
+     }
+-    // Object construction initialises I2C2 in foreground.  Never change pin or
+-    // peripheral configuration from a hard ticker interrupt.
+     int ret;
+     if (!tof_i2c_ready) {
+         if (__get_IPSR() || __get_PRIMASK()) {
+@@ -191,57 +227,79 @@
+         budget = SystemCoreClock / 1000;
+     }
+ 
+-    while ((I2C2->ISR & I2C_ISR_BUSY) && !tof_deadline_expired(start, budget)) {
++    tof_trace.phase = "bus-idle";
++    uint32_t spins = 1000000;
++    while ((I2C2->ISR & I2C_ISR_BUSY) && !tof_deadline_expired(start, budget) && spins--) {
+     }
+     if (I2C2->ISR & I2C_ISR_BUSY) {
+         tof_trace.isr = I2C2->ISR;
+-        tof_i2c_recover();
+-        return -MP_EBUSY;
+-    }
+-
++        ret = -MP_EBUSY;
++        goto fail;
++    }
++    // Begin and end each complete transaction with PE disabled, as the standard
++    // driver's STOP path does. Do NOT disable PE between write and repeated START.
++    I2C2->CR1 &= ~I2C_CR1_PE;
+     I2C2->ICR = I2C_ICR_STOPCF | I2C_ICR_NACKCF | I2C_ICR_BERRCF
+         | I2C_ICR_ARLOCF | I2C_ICR_OVRCF | I2C_ICR_TIMOUTCF;
+-    I2C2->CR1 |= I2C_CR1_PE;
+-
+     if (tx_len) {
+-        I2C2->CR2 = ((uint32_t)address << 1)
+-            | ((uint32_t)tx_len << I2C_CR2_NBYTES_Pos)
+-            | (rx_len ? 0 : I2C_CR2_AUTOEND)
+-            | I2C_CR2_START;
++        ret = tof_i2c_address(address, false, tx_len, rx_len == 0, start, budget);
++        if (ret != 0) {
++            goto fail;
++        }
+         for (size_t i = 0; i < tx_len; ++i) {
+-            if ((ret = tof_wait(I2C_ISR_TXIS, start, budget)) != 0) {
+-                tof_i2c_recover();
+-                return ret;
++            tof_trace.byte_index = i;
++            tof_trace.phase = "write-ready";
++            if ((ret = tof_wait(I2C_ISR_TXE, start, budget)) != 0) {
++                goto fail;
+             }
+             I2C2->TXDR = tx[i];
+-        }
+-        if (rx_len) {
+-            if ((ret = tof_wait(I2C_ISR_TC, start, budget)) != 0) {
+-                tof_i2c_recover();
+-                return ret;
++            tof_trace.phase = "write-byte";
++            uint32_t flag = i + 1 < tx_len ? I2C_ISR_TCR : (rx_len ? I2C_ISR_TC : I2C_ISR_STOPF);
++            if ((ret = tof_wait(flag, start, budget)) != 0) {
++                goto fail;
+             }
+-        }
+-    }
+-
++            if (i + 1 < tx_len) {
++                I2C2->CR2 = (I2C2->CR2 & I2C_CR2_AUTOEND)
++                    | (i + 2 < tx_len ? I2C_CR2_RELOAD : 0) | (1u << I2C_CR2_NBYTES_Pos);
++            }
++        }
++    }
+     if (rx_len) {
+-        I2C2->CR2 = ((uint32_t)address << 1)
+-            | ((uint32_t)rx_len << I2C_CR2_NBYTES_Pos)
+-            | I2C_CR2_RD_WRN | I2C_CR2_AUTOEND | I2C_CR2_START;
++        ret = tof_i2c_address(address, true, rx_len, true, start, budget);
++        if (ret != 0) {
++            goto fail;
++        }
+         for (size_t i = 0; i < rx_len; ++i) {
++            tof_trace.phase = "read-byte";
++            tof_trace.byte_index = i;
+             if ((ret = tof_wait(I2C_ISR_RXNE, start, budget)) != 0) {
+-                tof_i2c_recover();
+-                return ret;
++                goto fail;
+             }
+             rx[i] = I2C2->RXDR;
+-        }
+-    }
+-
++            if (i + 1 < rx_len) {
++                tof_trace.phase = "read-reload";
++                if ((ret = tof_wait(I2C_ISR_TCR, start, budget)) != 0) {
++                    goto fail;
++                }
++                I2C2->CR2 = (I2C2->CR2 & I2C_CR2_AUTOEND)
++                    | (i + 2 < rx_len ? I2C_CR2_RELOAD : 0) | (1u << I2C_CR2_NBYTES_Pos);
++            }
++        }
++    }
++    tof_trace.phase = "stop";
+     if ((ret = tof_wait(I2C_ISR_STOPF, start, budget)) != 0) {
+-        tof_i2c_recover();
+-        return ret;
+-    }
++        goto fail;
++    }
++    I2C2->CR1 &= ~I2C_CR1_PE;
+     I2C2->ICR = I2C_ICR_STOPCF;
++    tof_trace.phase = "done";
++    tof_trace.byte_index = -1;
+     return 0;
++
++fail:
++    tof_trace.cr2 = I2C2->CR2; // preserve the failing state before recovery
++    tof_i2c_recover();
++    return ret;
+ }
+ 
+ static int tca_write(uint8_t mux_addr, uint8_t mask) {
+@@ -299,7 +357,7 @@
+ static int tof_session_begin(tof_obj_t *self) {
+     tof_trace = (tof_diag_t){.stage = self->direct ? "i2c-init" : "select",
+         .channel = self->direct ? -1 : self->channel, .direct = self->direct,
+-        .address = self->sensor_addr, .reg = 0xffff};
++        .address = self->sensor_addr, .reg = 0xffff, .phase = "none", .byte_index = -1};
+     int ret = tof_i2c_init();
+     if (ret == 0 && !self->direct) {
+         ret = tca_write(self->mux_addr, 1u << self->channel);
+@@ -592,7 +650,7 @@
+     tof_bus_busy = false;
+     tof_i2c_ready = false;
+     tof_bus_frequency = TOF_I2C_FREQ;
+-    tof_trace = (tof_diag_t){.stage = "none", .channel = -1, .reg = 0xffff};
++    tof_trace = (tof_diag_t){.stage = "none", .channel = -1, .reg = 0xffff, .phase = "none", .byte_index = -1};
+     tof_last_failure = tof_trace;
+ }
+ 
+@@ -872,10 +930,10 @@
+ static mp_obj_t tof_info(mp_obj_t obj) {
+     tof_obj_t *self = MP_OBJ_TO_PTR(obj);
+     if (self->direct) {
+-        mp_printf(&mp_plat_print, "DL1X VL53L4CD I2C2 PB10/PB11 DIRECT sensor=0x%02x timing=%u inter=%u div=%u active=%d\n",
++        mp_printf(&mp_plat_print, "DL1X [reload-v17] VL53L4CD I2C2 PB10/PB11 DIRECT sensor=0x%02x timing=%u inter=%u div=%u active=%d\n",
+             self->sensor_addr, self->timing_budget_ms, self->inter_measurement_ms, self->capture_div, self->active);
+     } else {
+-        mp_printf(&mp_plat_print, "DL1X VL53L4CD I2C2 PB10/PB11 TCA=0x%02x channel=%u sensor=0x%02x timing=%u inter=%u div=%u active=%d\n",
++        mp_printf(&mp_plat_print, "DL1X [reload-v17] VL53L4CD I2C2 PB10/PB11 TCA=0x%02x channel=%u sensor=0x%02x timing=%u inter=%u div=%u active=%d\n",
+             self->mux_addr, self->channel, self->sensor_addr, self->timing_budget_ms,
+             self->inter_measurement_ms, self->capture_div, self->active);
+     }
+@@ -902,6 +960,11 @@
+     MICROPY_END_ATOMIC_SECTION(state);
+     mp_obj_t dict = mp_obj_new_dict(0);
+     const char *stage = d.stage ? d.stage : "none";
++    const char *phase = d.phase ? d.phase : "none";
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_transport), mp_obj_new_str("reload-v17", 10));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_phase), mp_obj_new_str(phase, strlen(phase)));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_byte_index), mp_obj_new_int(d.byte_index));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_cr2), mp_obj_new_int_from_uint(d.cr2));
+     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_stage), mp_obj_new_str(stage, strlen(stage)));
+     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_channel), mp_obj_new_int(d.channel));
+     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_direct), mp_obj_new_bool(d.direct));

@@ -1,0 +1,14 @@
+V16.0 手动构建（不烧录）：
+PowerShell:
+  wsl -d Ubuntu -u ku -- bash /mnt/d/Users/billiards_robot/firmware-V16.0/build_firmware.sh
+
+活动源码：/home/ku/src/micropython（可通过 MICROPYTHON_SRC 指定已有源码树）。
+独立构建目录：ports/stm32/build-WEACTSTUDIO_MINI_STM32H743-V16.0。
+脚本检查上游 HEAD、25 文件覆盖快照/活动源码哈希、六项依赖提交及依赖工作区状态。
+先运行静态检查、Python 参考测试、主机 C+UBSan 模拟与历史缺陷注入回归，再编译 ARM 固件。
+编译后再次验证活动源码哈希，再将本次成功构建的 bin/hex/dfu/elf/map 保存到本版本目录。
+最后验证各产物内容与哈希，通过后才写 BUILD_COMPLETED.txt。
+脚本不会覆盖活动源码；校验失败时请先检查用户修改，不应强行覆盖。
+构建日志 BUILD_LOG.txt；每项检查有单独日志；首次本次构建使用不存在的新目录，不复用 V15 二进制。
+手动重跑会更新 V16 内构建日志及本版成功产物，不会修改旧版本目录。
+不执行 make clean、git reset、git clean、git push 或刷写工具。

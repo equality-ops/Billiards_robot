@@ -1,0 +1,54 @@
+﻿V12 API兼容性与用法
+===================
+
+导入：
+  from smartcar import DL1X, TCA9548A
+  from smartcar import TOF_VL53L4CD       # DL1X别名
+
+DL1X构造：
+  DL1X(channel, *, capture_div=1, i2c=2, mux_addr=0x70,
+       address=0x29, timing_budget=20, inter_measurement=0, start=True)
+
+参数：
+- channel：TCA9548A下游通道0..7，必填；同一通道只能创建一个DL1X对象。
+- capture_div：ticker捕获分频1..65535。
+- i2c：当前只能是2，对应PB10/PB11。
+- mux_addr：TCA地址0x70..0x77。
+- address：VL53L4CD的7位地址，默认0x29。
+- timing_budget：10..200ms。
+- inter_measurement：0表示连续测量；非0时必须大于等于timing_budget。
+- start：True时构造后开始测距；False时完成初始化但停止测距。
+
+DL1X方法：
+- capture()：按capture_div计数，到期且数据就绪时采样到C缓存；无返回值。
+- get()：返回最近缓存距离（mm）；尚无有效样本时返回None。
+- read()：前台阻塞等待下一有效样本并返回mm，超时/总线故障抛OSError。
+- ready()：查询当前通道的传感器是否有新数据。
+- start()/stop()：启动或停止连续测距。
+- status()：返回(samples, errors, range_status, last_errno, valid, ranging)。
+- info()/help()/deinit()：信息、帮助和资源释放。
+
+TCA9548A构造：
+  TCA9548A(*, address=0x70, i2c=2)
+
+TCA9548A方法：
+- select(channel)：只使能通道0..7中的一个。
+- disable()：关闭全部通道。
+- mask()：返回当前由该对象记录的控制字。
+- info()/help()：信息与帮助。
+
+Ticker：
+  pit.capture_list(tof0, tof1)
+  pit.start(20)
+
+DL1X的C捕获函数可在hard ticker IRQ中执行，不创建Python对象、不调用Python回调。
+但I2C轮询仍会占用中断时间。多个传感器应提高ticker周期或使用capture_div降低平均采样率；多个对象的分频相位仍可能重合。
+不建议8个传感器以10ms周期全部捕获。前台依次read()通常更容易调试和保证系统响应。
+
+与参考DL1X说明的关系：
+- 提供capture/get/read/help/info和capture_div语义，距离单位同为mm。
+- 新增channel、TCA地址、传感器地址、时序预算和状态接口。
+- 硬件平台和底层实现为STM32H743 + TCA9548A + VL53L4CD，并非RT1021原始实现。
+
+V11已有API保持：MOTOR_CONTROLLER、KEY_HANDLER、IMU660RX、IMU963RX、WIRELESS_UART、
+ticker、encoder、ADC_Group及machine.pinmap。其引脚和限制见PIN_ASSIGNMENT.txt与旧版V11文档。

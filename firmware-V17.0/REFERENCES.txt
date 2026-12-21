@@ -1,0 +1,6 @@
+Pinned MicroPython HEAD: 52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+reference/ports/stm32/i2c.c: actual checked local STM32 standard driver, MIT license header retained.
+reference/ports/stm32/machine_i2c.c and reference/extmod/machine_i2c.c: Python API to hardware transfer path.
+reference/LICENSE: upstream MIT license and attribution.
+V17 uses matching one-byte reload sequencing but maintains its own IRQ-safe bounded polling and diagnostics.
+Source baseline and patch are recorded separately; reference files are not an additional firmware overlay.

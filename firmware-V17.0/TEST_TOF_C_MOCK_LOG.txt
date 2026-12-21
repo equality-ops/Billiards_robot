@@ -1,0 +1,21 @@
+PASS: actual DL1X constructor: 12 direct cases, defaults/100k/400k, start flag, channel and timing mapping
+PASS: actual DL1X constructor: legacy default and all 8 mux channels retained
+PASS: actual constructor rejects invalid frequency/I2C/channel and mixed modes before bus side effects
+PASS: actual direct constructor failure rolls back and allows retry without mux access
+PASS: actual C init uses VHV 0x40 and leaves sensor stopped until start
+PASS: 108 actual C init transaction failure/rollback cases
+PASS: wrong model never gets configuration writes
+PASS: VHV readiness timeout is bounded
+PASS: final mux-close failure also rolls back started sensor
+PASS: primary errno and phase/index/CR2 survive cleanup failure
+PASS: failed mux-close cannot publish a successful sample
+PASS: soft reset stops both sensors before roots are released
+PASS: inter-measurement math uses a non-overflowing 64-bit product
+PASS: direct init/start/read/C-capture/deinit: zero mux transactions; duplicate and mixed modes rejected
+PASS: 108 direct init fault/rollback cases, original diagnostics preserved, zero mux transactions
+PASS: direct bus-init failure and wrong model have no mux/configuration side effects
+PASS: direct capture divider/no-ready/I2C fault retain bounded C path and release lock
+PASS: direct soft reset stops sensor, clears roots and never touches TCA
+PASS: failed direct deinit releases ownership/lock and reports cleanup error
+PASS: legacy mux route still selects/closes; any mux owner excludes direct mode
+PASS: NACK wins over simultaneous STOP; successful STOP and timeout differentiated

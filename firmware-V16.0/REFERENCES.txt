@@ -1,0 +1,27 @@
+参考资料
+========
+
+1. 用户提供的RT1021 MicroPython固件接口说明PDF。
+   用途：参考DL1X的类名、capture_div、capture/get/read/help/info和ticker.capture_list风格。
+   PDF中的RT1021引脚和底层实现不直接用于STM32H743。
+
+2. 用户提供的vl53l4cd.py。
+   路径：D:\Users\Ant_house_moving\Mine\Ant_house_moving\slave_car\vl53l4cd.py
+   用途：VL53L4CD寄存器初始化序列、数据就绪、测距结果、时序预算和中断清除逻辑参考。
+
+3. MicroPython本地源码，提交：52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+   ports/stm32/i2c.c、pin.c、timer.c、main.c、boardctrl.c
+   ports/stm32/boards/stm32h743_af.csv
+   ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/*
+
+4. TCA9548A控制协议
+   7位地址由A0/A1/A2决定（0x70..0x77）；控制寄存器bit0..bit7对应通道0..7。
+   本实现的select()只开启一个通道，disable()写0关闭全部。
+
+5. 许可证与第三方说明
+   source/.../usermods/smartcar/THIRD_PARTY_NOTICES.txt
+   source/.../usermods/smartcar/LICENSE-Seekfree-GPL-3.0.txt
+
+V13 consulted 2026-09-30: https://raw.githubusercontent.com/stm32duino/VL53L4CD/main/src/vl53l4cd_api.cpp
+Functions: VL53L4CD_SensorInit, StartRanging, StopRanging, SetRangeTiming.
+VHV=0x40 and byte-wise register writes compared; not a wholesale replacement by C++ driver.

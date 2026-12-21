@@ -1,0 +1,46 @@
+V13.0 验证报告 — 2026-09-30
+
+[实际交叉编译]
+Ubuntu WSL, /home/ku/src/micropython
+arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119
+make BOARD=WEACTSTUDIO_MINI_STM32H743 BUILD=build-WEACTSTUDIO_MINI_STM32H743-V13.0 -j2
+退出码0；独立新构建目录；bin/hex/dfu/elf/map全部为本次生成。
+size: text=431960, data=84, bss=32464, total=464508 bytes。
+ELF中确认tof_diagnostics与smartcar_tof_deinit_all符号已链接。
+日志见BUILD_LOG.txt（完整）、BUILD_COMPLETED.txt。
+最初构建脚本在依赖校验阶段遇到旧DEPENDENCIES.txt末行CRLF，已规范化并让脚本容忍CRLF；没有绕过依赖校验。
+
+[实际C函数主机模拟测试]
+python3 tests/test_tof_c_mock.py
+使用host gcc -Wall -Wextra -Werror -fsanitize=undefined，提取本版实际C函数并注入I2C模拟故障：
+- 初始化VHV=0x40、91字节配置、校准后停止；
+- 108个初始化通信步骤逐一注入失败并检查回滚与保留原诊断；
+- 错误型号、不就绪超时；
+- MUX关闭失败时停止已启动传感器；
+- 清理错误不覆盖原始错误；
+- 采样失败不发布新的有效样本；
+- 两个传感器软复位停止、关闭通道、释放根指针；
+- 大inter_measurement参数64位乘法；
+- NACK优先于同时出现的STOP完成标志。
+全部通过。日志TEST_C_MOCK_LOG.txt。
+注意：并非完整驱动在传感器模拟器上运行；GPIO/HAL、实际总线波形、中断抢占、Python构造器/NLR未在硬件执行。
+
+[静态/参考检查]
+25文件源码SHA256全部一致，且与当前WSL工作区对应文件逐字节一致。
+本次相对V12仅修改smartcar_tof.c。SOURCE_CHANGES.patch记录变化。
+17份Python示例AST检查通过；C分隔符/导出/soft-reset hook/板卡AF检查通过。
+10个原有协议与TOF参数参考测试通过（参考模型，不代表运行固件）。
+build_firmware.sh通过bash -n，源文件无新增空白错误。
+
+[固件容器一致性]
+python3 tests/check_artifacts.py：
+Intel HEX每条校验和正确，起始地址0x08000000，载荷与BIN一致。
+DFU CRC正确，单target、alt0、起始地址0x08000000，与BIN一致（尾部补齐0字节）。
+ELF经arm-none-eabi-objcopy得到的BIN与交付BIN逐字节一致。
+五个固件文件SHA256全部匹配。日志TEST_ARTIFACT_LOG.txt。
+
+[未完成的硬件验收]
+没有烧录或连接实物。用户之前的两路1000轮无误测试是V13之前的链路基线。
+需要板上：双路创建并测距；100轮deinit/重新创建；至少20次真正VM软复位；长期测距。
+先不要并发运行machine.I2C2/IMU/ticker。若报错应先保存DL1X.diagnostics()再复位。
+软件清理不能保证拔线、供电异常、SDA/SCL被外设拉死时恢复；必要时完全断电/XSHUT。

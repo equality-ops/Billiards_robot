@@ -1,0 +1,210 @@
+--- a/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
++++ b/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
+@@ -1,7 +1,7 @@
+ /* SPDX-License-Identifier: GPL-3.0-or-later
+  * VL53L4CD register sequence derived from the user-supplied MicroPython driver
+  * (itself ported from Adafruit CircuitPython). TCA9548A protocol follows the
+- * device control-register format. STM32H743 adaptation: 2026-09-30; V13 lifecycle/diagnostics.
++ * device control-register format. STM32H743 adaptation: V13 lifecycle/diagnostics; V15 direct I2C2 routing.
+  */
+ #include <string.h>
+ #include "py/runtime.h"
+@@ -38,7 +38,8 @@
+ // Latest failure remains available until the next VM initialization.
+ typedef struct {
+     const char *stage;
+-    int channel;
++    int channel; // -1 for direct I2C2 (no TCA channel)
++    bool direct;
+     uint16_t reg;
+     uint16_t model_id;
+     uint8_t address;
+@@ -51,7 +52,8 @@
+ 
+ typedef struct {
+     mp_obj_base_t base;
+-    uint8_t channel;
++    uint8_t channel; // owner slot; direct mode always uses slot 0
++    bool direct;
+     uint8_t mux_addr;
+     uint8_t sensor_addr;
+     uint16_t capture_div;
+@@ -264,10 +266,42 @@
+     return tof_i2c_txrx(self->sensor_addr, addr, 2, data, len);
+ }
+ 
++// A direct sensor is always visible on I2C2. Do not mix it with multiplexed
++// sensors, even when their addresses differ: this release supports one direct
++// sensor only. Check ownership before bus/frequency changes or allocation.
++static bool tof_has_direct_owner(void) {
++    mp_obj_t owner = MP_STATE_PORT(smartcar_tof_owner)[0];
++    return owner != MP_OBJ_NULL && ((tof_obj_t *)MP_OBJ_TO_PTR(owner))->direct;
++}
++
++static bool tof_slot_available(bool direct, uint8_t channel) {
++    if (direct) {
++        for (size_t i = 0; i < TOF_COUNT; ++i) {
++            if (MP_STATE_PORT(smartcar_tof_owner)[i] != MP_OBJ_NULL) {
++                return false;
++            }
++        }
++        return true;
++    }
++    return !tof_has_direct_owner() && MP_STATE_PORT(smartcar_tof_owner)[channel] == MP_OBJ_NULL;
++}
++
++// Direct mode must NEVER write to a mux, including failure and soft-reset paths.
++static int tof_session_close(tof_obj_t *self) {
++    if (self->direct) {
++        return 0;
++    }
++    tof_trace.stage = "mux-disable";
++    tof_trace.reg = 0xffff;
++    return tca_write(self->mux_addr, 0);
++}
++
+ static int tof_session_begin(tof_obj_t *self) {
+-    tof_trace = (tof_diag_t){.stage = "select", .channel = self->channel, .reg = 0xffff};
++    tof_trace = (tof_diag_t){.stage = self->direct ? "i2c-init" : "select",
++        .channel = self->direct ? -1 : self->channel, .direct = self->direct,
++        .address = self->sensor_addr, .reg = 0xffff};
+     int ret = tof_i2c_init();
+-    if (ret == 0) {
++    if (ret == 0 && !self->direct) {
+         ret = tca_write(self->mux_addr, 1u << self->channel);
+     }
+     if (ret == 0) {
+@@ -398,9 +432,7 @@
+             }
+         }
+     }
+-    tof_trace.stage = "mux-disable";
+-    tof_trace.reg = 0xffff;
+-    int close_ret = tca_write(self->mux_addr, 0);
++    int close_ret = tof_session_close(self);
+     if (ret == 0 && close_ret != 0) {
+         failure = tof_trace;
+         ret = close_ret;
+@@ -414,7 +446,7 @@
+                     cleanup = tof_write_u8(self, TOF_REG_INTERRUPT_CLEAR, 1);
+                 }
+             }
+-            close_ret = tca_write(self->mux_addr, 0);
++            close_ret = tof_session_close(self);
+         }
+     }
+     if (ret != 0) {
+@@ -613,9 +645,9 @@
+ }
+ 
+ static mp_obj_t tof_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
+-    enum { ARG_channel, ARG_capture_div, ARG_i2c, ARG_mux_addr, ARG_address, ARG_timing_budget, ARG_inter_measurement, ARG_start, ARG_freq };
++    enum { ARG_channel, ARG_capture_div, ARG_i2c, ARG_mux_addr, ARG_address, ARG_timing_budget, ARG_inter_measurement, ARG_start, ARG_direct, ARG_freq };
+     static const mp_arg_t allowed[] = {
+-        {MP_QSTR_channel, MP_ARG_REQUIRED | MP_ARG_INT, {.u_int = 0}},
++        {MP_QSTR_channel, MP_ARG_INT, {.u_int = 0}},
+         {MP_QSTR_capture_div, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 1}},
+         {MP_QSTR_i2c, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 2}},
+         {MP_QSTR_mux_addr, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = TOF_DEFAULT_MUX_ADDR}},
+@@ -623,6 +655,7 @@
+         {MP_QSTR_timing_budget, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 20}},
+         {MP_QSTR_inter_measurement, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 0}},
+         {MP_QSTR_start, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = true}},
++        {MP_QSTR_direct, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = false}},
+         {MP_QSTR_freq, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = TOF_I2C_FREQ}},
+     };
+     mp_arg_val_t v[MP_ARRAY_SIZE(allowed)];
+@@ -631,6 +664,9 @@
+     if (v[ARG_channel].u_int < 0 || v[ARG_channel].u_int > 7) {
+         mp_raise_ValueError(MP_ERROR_TEXT("channel must be 0..7"));
+     }
++    if (v[ARG_direct].u_bool && v[ARG_channel].u_int != 0) {
++        mp_raise_ValueError(MP_ERROR_TEXT("direct TOF has no mux channel; omit channel or use 0"));
++    }
+     if (v[ARG_capture_div].u_int < 1 || v[ARG_capture_div].u_int > 65535) {
+         mp_raise_ValueError(MP_ERROR_TEXT("capture_div must be 1..65535"));
+     }
+@@ -647,13 +683,14 @@
+         mp_raise_ValueError(MP_ERROR_TEXT("timing=10..200; inter=0 or >= timing"));
+     }
+     uint8_t channel = v[ARG_channel].u_int;
+-    if (MP_STATE_PORT(smartcar_tof_owner)[channel] != MP_OBJ_NULL) {
+-        mp_raise_ValueError(MP_ERROR_TEXT("TCA channel already owned by DL1X"));
++    if (!tof_slot_available(v[ARG_direct].u_bool, channel)) {
++        mp_raise_ValueError(MP_ERROR_TEXT("DL1X resource busy: direct mode is exclusive; mux channels must be unique"));
+     }
+     tof_configure_frequency(v[ARG_freq].u_int);
+     tof_obj_t *self = mp_obj_malloc(tof_obj_t, type);
+     memset((uint8_t *)self + sizeof(mp_obj_base_t), 0, sizeof(*self) - sizeof(mp_obj_base_t));
+     self->channel = channel;
++    self->direct = v[ARG_direct].u_bool;
+     self->mux_addr = v[ARG_mux_addr].u_int;
+     self->sensor_addr = v[ARG_address].u_int;
+     self->capture_div = v[ARG_capture_div].u_int;
+@@ -833,9 +870,14 @@
+ 
+ static mp_obj_t tof_info(mp_obj_t obj) {
+     tof_obj_t *self = MP_OBJ_TO_PTR(obj);
+-    mp_printf(&mp_plat_print, "DL1X VL53L4CD I2C2 PB10/PB11 TCA=0x%02x channel=%u sensor=0x%02x timing=%u inter=%u div=%u active=%d\n",
+-        self->mux_addr, self->channel, self->sensor_addr, self->timing_budget_ms,
+-        self->inter_measurement_ms, self->capture_div, self->active);
++    if (self->direct) {
++        mp_printf(&mp_plat_print, "DL1X VL53L4CD I2C2 PB10/PB11 DIRECT sensor=0x%02x timing=%u inter=%u div=%u active=%d\n",
++            self->sensor_addr, self->timing_budget_ms, self->inter_measurement_ms, self->capture_div, self->active);
++    } else {
++        mp_printf(&mp_plat_print, "DL1X VL53L4CD I2C2 PB10/PB11 TCA=0x%02x channel=%u sensor=0x%02x timing=%u inter=%u div=%u active=%d\n",
++            self->mux_addr, self->channel, self->sensor_addr, self->timing_budget_ms,
++            self->inter_measurement_ms, self->capture_div, self->active);
++    }
+     return mp_const_none;
+ }
+ static MP_DEFINE_CONST_FUN_OBJ_1(tof_info_obj, tof_info);
+@@ -843,8 +885,9 @@
+ static mp_obj_t tof_help(size_t n, const mp_obj_t *args) {
+     (void)n; (void)args;
+     mp_print_str(&mp_plat_print,
+-        "DL1X(channel, *, capture_div=1, i2c=2, mux_addr=0x70, address=0x29, timing_budget=20, inter_measurement=0, start=True, freq=400000)\n"
++        "DL1X(channel=0, *, direct=False, capture_div=1, i2c=2, mux_addr=0x70, address=0x29, timing_budget=20, inter_measurement=0, start=True, freq=400000)\n"
+         "capture(), get(), read(), ready(), start(), stop(), status(), info(), deinit(), diagnostics(). Distance unit: mm.\n"
++        "DL1X(direct=True): one sensor directly on I2C2, no TCA transactions. Do not mix direct and mux devices.\n"
+         "Use one TCA9548A channel per identical VL53L4CD. status()=(samples,errors,range_status,last_errno,valid,ranging).\n");
+     return mp_const_none;
+ }
+@@ -860,6 +903,7 @@
+     const char *stage = d.stage ? d.stage : "none";
+     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_stage), mp_obj_new_str(stage, strlen(stage)));
+     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_channel), mp_obj_new_int(d.channel));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_direct), mp_obj_new_bool(d.direct));
+     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_address), mp_obj_new_int(d.address));
+     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_reg), mp_obj_new_int(d.reg));
+     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_model_id), mp_obj_new_int(d.model_id));
+@@ -890,6 +934,9 @@
+     make_new, tof_make_new, locals_dict, &tof_locals);
+ 
+ static mp_obj_t tca_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
++    if (tof_has_direct_owner()) {
++        mp_raise_OSError(MP_EBUSY);
++    }
+     enum { ARG_address, ARG_i2c, ARG_freq };
+     static const mp_arg_t allowed[] = {
+         {MP_QSTR_address, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = TOF_DEFAULT_MUX_ADDR}},
+@@ -922,6 +969,9 @@
+ }
+ 
+ static mp_obj_t tca_select(mp_obj_t obj, mp_obj_t channel_in) {
++    if (tof_has_direct_owner()) {
++        mp_raise_OSError(MP_EBUSY);
++    }
+     tof_foreground();
+     tca_obj_t *self = MP_OBJ_TO_PTR(obj);
+     mp_int_t channel = mp_obj_get_int(channel_in);
+@@ -942,6 +992,9 @@
+ static MP_DEFINE_CONST_FUN_OBJ_2(tca_select_obj, tca_select);
+ 
+ static mp_obj_t tca_disable(mp_obj_t obj) {
++    if (tof_has_direct_owner()) {
++        mp_raise_OSError(MP_EBUSY);
++    }
+     tof_foreground();
+     tca_obj_t *self = MP_OBJ_TO_PTR(obj);
+     if (!tof_lock()) {

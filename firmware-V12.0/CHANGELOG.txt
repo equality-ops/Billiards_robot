@@ -1,0 +1,28 @@
+﻿firmware-V12.0 变更记录（2026-09-28）
+
+新增：
+- smartcar_tof.c：STM32H743 I2C2轮询驱动、TCA9548A控制、VL53L4CD初始化与测距。
+- DL1X类：capture/get/read/ready/start/stop/status/info/help/deinit。
+- TOF_VL53L4CD作为DL1X别名。
+- TCA9548A类：select/disable/mask/info/help。
+- smartcar模块导出DL1X、TOF_VL53L4CD和TCA9548A。
+- ticker.capture_list()可直接接收DL1X对象并调用无Python分配的C捕获路径。
+- 软复位清理：释放TOF对象根、复位内部I2C状态，并尽力关闭已使用TCA地址的全部通道。
+- 4个TOF/TCA示例和V12静态检查。
+
+硬件分配：
+- I2C2 SCL=PB10，SDA=PB11，400kHz。
+- TCA9548A默认地址0x70，支持0x70..0x77。
+- VL53L4CD默认地址0x29。
+- 通道0..7分别对应TCA控制字0x01..0x80。
+
+保留：
+- V11的MOTOR、KEY、IMU、WIRELESS、encoder、ticker及UART6/ENCODER2互斥逻辑。
+- 旧版目录和用户文件未重置、未清理、未覆盖。
+
+未实现/限制：
+- 不支持在构造参数中选择I2C1/3/4；i2c必须为2。
+- 不包含XSHUT改地址方案；多同址传感器依赖TCA通道隔离。
+- 不包含DMA、异步Python回调、滤波、串扰/偏移标定和完整ST ULD接口。
+- 未提供machine.I2C(2)与TOF ticker捕获之间的跨驱动仲裁。
+- 未执行硬件烧录和实物测距验证。

@@ -1,0 +1,52 @@
+V15 REPL/启动消息修改位置（2026-10-14，未替用户改写实际显示文字）
+
+一、只是增加项目欢迎语：通常不用重新编译固件
+在开发板文件系统的 /flash/main.py 开头（主循环之前）加入：
+    print("Billiards Robot ready")
+必须通过Thonny保存到板上的实际启动脚本；只修改PC上的Code/main.py不会自动同步。
+板载启动目录请以实际os.getcwd()/os.listdir()为准，勿覆盖用户已有程序。
+
+不优先推荐把USB控制台欢迎语放到boot.py：本版STM32启动流程在运行boot.py之后
+才完成默认USB初始化，冷上电时消息可能赶不上USB枚举/PC打开串口。
+即使放main.py，PC端尚未连接也可能看不到一次性输出。若要求连接后必见，应设计
+明确的连接后查询命令或有超时的等待；不要无限等待USB，否则脱机机器人无法启动。
+Thonny使用的raw REPL与人工friendly REPL显示行为不同，不能把“没显示横幅”等同于没启动。
+
+二、修改这类固件横幅：
+    MicroPython v... on ...; WEACTSTUDIO_MINI_STM32H743 with STM32H743VIT6
+
+推荐在板级配置覆盖宏，不直接改所有板共用的运行时：
+本次快照：
+D:\Users\billiards_robot\firmware-V15.0\source\ports\stm32\boards\WEACTSTUDIO_MINI_STM32H743\mpconfigboard.h
+实际构建使用：
+/home/ku/src/micropython/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h
+Windows可访问：
+\\wsl.localhost\Ubuntu\home\ku\src\micropython\ports\stm32\boards\WEACTSTUDIO_MINI_STM32H743\mpconfigboard.h
+
+可按需要增加，例如（只是示例，本版未应用）：
+    #define MICROPY_BANNER_NAME_AND_VERSION "MicroPython Billiards Robot firmware-V15.0"
+    #define MICROPY_BANNER_MACHINE "STM32H743VIT6 / smartcar"
+
+MICROPY_HW_BOARD_NAME与MICROPY_HW_MCU_NAME在该文件第1、2行，是默认横幅第二部分的来源。
+单独覆盖MICROPY_BANNER_MACHINE更明确，但它也用于sys.implementation._machine。
+保持MicroPython识别文字有利于工具兼容性；不要随意修改raw REPL握手和协议标记。
+修改宏需要重新编译、烧录。同步源码快照/哈希后再运行构建脚本，否则脚本将拒绝不匹配源码。
+
+默认宏定义：
+/home/ku/src/micropython/py/mpconfig.h，约2281..2297行。
+实际输出位置：
+/home/ku/src/micropython/shared/runtime/pyexec.c
+本构建使用的pyexec_friendly_repl()约619行；横幅输出626..627行；help提示630行。
+文件另有事件驱动REPL分支约451行输出相同宏。用板级宏可以同时覆盖，不必修改公共代码。
+横幅是在进入friendly REPL时输出，不是独立保证的“每次上电立刻输出”；main.py长期运行时
+尚未进入该REPL循环。不要为了输出欢迎语破坏main.py正常启动流程。
+
+三、修改启动/软复位诊断（通常不建议隐藏）：
+/home/ku/src/micropython/ports/stm32/main.c
+约304行：MPY: can't mount SD card
+约742行：MPY: sync filesystems
+约749行：MPY: soft reboot
+这些不是横幅宏。SD提示属于存储初始化诊断，应先判断是否需要SD功能，而不是改字串掩盖错误。
+boot.py调用约677行，默认USB初始化随后进行，main.py调用约715行，REPL随后进入。
+
+本次没有改上述公共运行时文件或欢迎语，保留现有启动、USB、存储及raw REPL行为。

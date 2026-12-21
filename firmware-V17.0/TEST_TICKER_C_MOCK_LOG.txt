@@ -1,0 +1,11 @@
+PASS: ten interrupts => ten callbacks; one scheduler slot per session
+PASS: bounded backlog, drop-newest and exact overflow accounting
+PASS: full global queue preserves notifications, next IRQ retries
+PASS: IRQ arrivals during running callback retained without duplicate scheduling
+PASS: actual stop invalidates pending work and releases ticker root
+PASS: old queued session cannot run after same-object restart/replacement
+PASS: stale VM ownership rejects queued jobs
+PASS: callback exception disables callback only, leaves C capture running
+PASS: self-replacement/restart, including exception, preserves new callback
+PASS: soft-reset ticker cleanup invalidates queued work before peripheral cleanup
+PASS: diagnostic counters saturate, never wrap

@@ -1,0 +1,74 @@
+ M AGENTS.md
+ M Code/boot.py
+ M Code/diagnose_encoder_pc6_pc7.py
+ M Code/encoder$uart_test
+ M Code/main.py
+ M Code/test_pwm.py
+ M FIRMWARE_VERSIONING.md
+ M README.md
+ M STM32H743_引脚复用功能汇总.txt
+ M STM32H743_引脚复用功能汇总.txt.pre-V8.0.bak
+ M firmware-V1.0/firmware.hex
+ M firmware-V2.0/CHANGELOG.md
+ M firmware-V2.0/README.md
+ M firmware-V2.0/build-info.txt
+ M firmware-V2.0/firmware.hex
+ M firmware-V2.0/pin_assignment.md
+ M firmware-V3.0/SHA256SUMS.txt
+ M firmware-V3.0/STM32H743_引脚复用功能汇总.txt
+ M firmware-V3.0/firmware.hex
+ M firmware-V4.0/BUILD_INFO.txt
+ M firmware-V4.0/PIN_ASSIGNMENT.txt
+ M firmware-V4.0/README.txt
+ M firmware-V4.0/SHA256SUMS.txt
+ M firmware-V4.0/STM32H743_引脚复用功能汇总.txt
+ M firmware-V4.0/examples/machine_pinmap.py
+ M firmware-V4.0/firmware.hex
+ M firmware-V5.0/BUILD_INFO.txt
+ M firmware-V5.0/PIN_ASSIGNMENT.txt
+ M firmware-V5.0/README.txt
+ M firmware-V5.0/SHA256SUMS.txt
+ M firmware-V5.0/STM32H743_引脚复用功能汇总.txt
+ M firmware-V5.0/examples/machine_i2c.py
+ M firmware-V5.0/examples/machine_pinmap.py
+ M firmware-V5.0/firmware.hex
+ M firmware-V6.0/BUILD_INFO.txt
+ M firmware-V6.0/CHANGELOG.txt
+ M firmware-V6.0/PIN_ASSIGNMENT.txt
+ M firmware-V6.0/README.txt
+ M firmware-V6.0/SHA256SUMS.txt
+ M firmware-V6.0/STM32H743_引脚复用功能汇总.txt
+ M firmware-V6.0/VALIDATION.txt
+ M firmware-V6.0/examples/machine_i2c.py
+ M firmware-V6.0/examples/machine_pinmap.py
+ M firmware-V6.0/examples/smartcar_encoder_timer.py
+ M firmware-V6.0/examples/smartcar_ticker_timer.py
+ M firmware-V6.0/examples/smartcar_timer_conflict.py
+ M firmware-V6.0/firmware.hex
+ M firmware-V7.0/examples/machine_i2c.py
+ M firmware-V7.0/examples/machine_pinmap.py
+ M firmware-V7.0/examples/smartcar_encoder_timer.py
+ M firmware-V7.0/examples/smartcar_ticker_timer.py
+ M firmware-V7.0/examples/smartcar_timer_conflict.py
+ M firmware-V7.0/firmware.hex
+ M firmware-V8.0/STM32H743_引脚复用功能汇总.txt
+ M firmware-V8.0/source/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/LICENSE-Seekfree-GPL-3.0.txt
+ M firmware-V9.0/PIN_SUMMARY_BEFORE_V9.txt
+ M firmware-V9.0/STM32H743_引脚复用功能汇总.txt
+ M firmware-V9.0/examples/README.txt
+ M firmware-V9.0/firmware.hex
+ M firmware-V9.0/source/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/LICENSE-Seekfree-GPL-3.0.txt
+ M firmware_instruction/test.md
+?? Code/tesdt_imu.py
+?? Code/test_motor.py
+?? firmware-V10.0/
+?? firmware-V11.0/
+?? firmware-V12.0/
+?? firmware-V13.0/
+?? firmware-V14.0/
+?? firmware-V15.0/
+?? firmware-V16.0/
+?? firmware-V9.0/examples/09_motor_controller_demo.py
+?? firmware_instruction/STM32H743_MicroPython_固件接口说明.md
+?? firmware_instruction/STM32H743_MicroPython_固件接口说明.pdf
+?? tmp/

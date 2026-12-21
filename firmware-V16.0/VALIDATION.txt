@@ -1,0 +1,46 @@
+V16.0 验证结果（2026-10-15）
+
+一、源码/静态检查：通过
+- 示例 Python AST、I2C2 PB10/PB11 引脚、DL1X/TCA 导出、C 基础括号、软复位链等静态检查通过。
+- DL1X 和 TCA 构造参数枚举与实际参数表顺序一致。
+- 25 个交付源码文件与活动 WSL 源码、SOURCE_SHA256SUMS.txt 全部一致；构建前后均校验。
+- 六项所需依赖提交与 DEPENDENCIES.txt 一致，其工作区干净。其它无关子模块状态保留。
+日志：STATIC_CHECK_LOG.txt、BUILD_LOG.txt、DELIVERY_CHECK_LOG.txt。
+
+二、Python 参考逻辑：通过
+- 协议参考测试 7 项；TOF 参考测试 3 项。
+日志：TEST_PROTOCOL_REFERENCE_LOG.txt、TEST_TOF_REFERENCE_LOG.txt。
+这些不是硬件驱动执行测试。
+
+三、主机 C 模拟：通过（主机 gcc + UBSan；非 ARM 板上执行）
+- 实际 DL1X 构造函数：12 组直连参数组合，缺省/100k/400k、start、channel、capture_div、timing/inter。
+- 原默认 TCA 调用与全部 8 个通道；无效频率/I2C/直连通道；重复与混合模式拒绝。
+- 构造失败回滚、后续重建、无 TCA 副作用。
+- mux 与 direct 初始化各 108 项事务故障注入；读采集、停止、释放、软复位及诊断保留。
+- ticker 既有调度、积压、溢出、会话失效和软复位回归通过。
+- 正常测试无 UBSan runtime error。
+日志：TEST_TOF_C_MOCK_LOG.txt、TEST_TICKER_C_MOCK_LOG.txt。
+参数解析/分配器/I2C 为模拟；不覆盖完整 MicroPython VM、真实寄存器、电气或中断时序。
+
+四、历史缺陷注入：按预期失败，回归检测有效
+在临时测试 C 中恢复原 direct/freq 错位，检测到非法 bool 读取和频率校验失败。
+TEST_ARG_ORDER_MUTATION_LOG.txt 中的 UBSan/异常是故意注入错误的预期结果，不是 V16 正常源码的失败。
+临时注入不修改交付快照或活动源码。
+
+五、ARM 固件构建及产物：通过
+V16 build and artifact checks completed at 2026-10-15T21:04:27+08:00
+- 使用全新专用 build-WEACTSTUDIO_MINI_STM32H743-V16.0，重新编译并链接；未复制旧固件。
+- arm-none-eabi-gcc 14.2.1；本次构建日志没有编译器 warning/error 诊断。
+- 生成 firmware.bin/hex/dfu/elf/map；BIN 为 433668 字节，加载地址 0x08000000。
+- HEX 校验和、DFU CRC、地址及 BIN/HEX/DFU/ELF 内容一致性通过；五文件 SHA256 通过。
+- 五类交付文件与 WSL V16 构建结果一致。
+日志：BUILD_INFO.txt、BUILD_LOG.txt、ARTIFACT_CHECK_LOG.txt、FIRMWARE_SHA256SUMS.txt。
+
+六、保留性检查：通过
+735 个既有版本、应用及根目录文件的 SHA256 与修改前一致。
+只修改 WSL 中 smartcar_tof.c，新增 V16 交付和独立构建目录。
+无 make clean、Git reset/clean/push、自动烧录或用户应用改写。
+
+七、硬件验证：未执行
+尚未验证真实测距精度、供电/接线、100k/400k 稳定性、长期连续运行、真实 Ctrl+D 软复位及 IRQ 负载。
+请按 README.txt 的示例顺序验收，不将主机模拟或编译成功视作实物验收通过。

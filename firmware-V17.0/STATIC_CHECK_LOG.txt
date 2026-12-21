@@ -1,0 +1,13 @@
+PASS: example Python AST (no hardware execution)
+PASS: I2C2 PB10/PB11 AF and exported board pins
+PASS: DL1X/TCA9548A API, addresses, I2C2 binding and bounded C path
+PASS: smartcar exports and ticker.capture_list DL1X dispatch
+PASS: build inclusion and soft-reset resource cleanup hooks
+PASS: balanced C delimiters (not a compiler)
+PASS: 25-file source snapshot SHA256
+PASS: V17 firmware artifact set present and non-empty
+PASS: release documentation and non-clean isolated build script
+PASS: V17 deferred default, bounded notification accounting, preserved hard capture and cleanup chain
+PASS: V17 direct API, routing, exclusive ownership, TCA guards and diagnostic mode
+PASS: TOF/TCA argument enum ordering matches runtime argument table
+PASS: V17 reload transport, bounded no-SysTick wait and diagnostic fields

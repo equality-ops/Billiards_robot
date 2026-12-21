@@ -1,0 +1,62 @@
+﻿外设,功能,对应引脚
+电机 0 / TIM4_CH3,PWM,PD14
+电机 0 / TIM4_CH3,DIR,PD15
+电机 1 / TIM15_CH1,PWM,PE5
+电机 1 / TIM15_CH1,DIR,PE6
+电机 2 / TIM16_CH1,PWM,PB8
+电机 2 / TIM16_CH1,DIR,PD3
+电机 3 / TIM17_CH1,PWM,PB9
+电机 3 / TIM17_CH1,DIR,PD5
+姿态传感器 / SPI2,SCK,PB13
+姿态传感器 / SPI2,MOSI,PB15
+姿态传感器 / SPI2,MISO,PB14
+姿态传感器 / SPI2,CS · 660,PB12
+姿态传感器 / SPI2,CS · 963,PE4
+ToF / TCA / I2C2 [2],SCL,PB10
+ToF / TCA / I2C2 [2],SDA,PB11
+ToF / TCA / I2C2 [2],XSHUT,未分配
+ToF / TCA / I2C2 [2],INT,未分配
+扩展 SPI4 / [3],SCK,PE12
+扩展 SPI4 / [3],MOSI,PE14
+扩展 SPI4 / [3],MISO,PE13
+扩展 SPI4 / [3],NSS / CS,PE4
+通用 I2C1 / [4],SCL,PB8
+通用 I2C1 / [4],SDA,PB9
+通用 PWM / TIM4 [4],PWM0 / CH3,PD14
+通用 PWM / TIM4 [4],PWM1 / CH4,PD15
+通用 UART4,TX,PD1
+通用 UART4,RX,PD0
+通用 UART8,TX,PE1
+通用 UART8,RX,PE0
+编码器 0 / TIM2,A,PA0
+编码器 0 / TIM2,B,PA1
+编码器 1 / TIM3,A,PA6
+编码器 1 / TIM3,B,PA7
+编码器 2 / TIM8 [1],A,PC6
+编码器 2 / TIM8 [1],B,PC7
+编码器 3 / TIM1,A,PE9
+编码器 3 / TIM1,B,PE11
+无线串口 0 / UART3,TX,PD8
+无线串口 0 / UART3,RX,PD9
+无线串口 1 / UART7,TX,PE8
+无线串口 1 / UART7,RX,PE7
+通用 UART2,TX,PA2
+通用 UART2,RX,PA3
+通用 UART6 / [1],TX,PC6
+通用 UART6 / [1],RX,PC7
+外接按键 / 低电平有效,KEY1,PC0
+外接按键 / 低电平有效,KEY2,PC1
+外接按键 / 低电平有效,KEY3,PC2
+外接按键 / 低电平有效,KEY4,PC3
+板载按键,K1 · 高有效,PC13
+板载 LED,LED_BLUE,PE3
+模拟输入 / [5],ADC0,PC0
+模拟输入 / [5],ADC1,PC1
+模拟输入 / [5],ADC2,PC2
+模拟输入 / [5],ADC3,PC3
+模拟输入 / [5],ADC4,PC4
+模拟输入 / [5],ADC5,PC5
+通用 UART1 / [6],TX,PA9
+通用 UART1 / [6],RX,PA10
+通用 UART5 / [3],TX,PB13
+通用 UART5 / [3],RX,PB12

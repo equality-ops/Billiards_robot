@@ -1,0 +1,9 @@
+V15.0手动构建（不烧录）：
+PowerShell:
+  wsl -d Ubuntu -u ku -- bash /mnt/d/Users/billiards_robot/firmware-V15.0/build_firmware.sh
+活动源码：/home/ku/src/micropython；输出使用独立build-WEACTSTUDIO_MINI_STM32H743-V15.0。
+脚本检查HEAD、25文件源码SHA256及DEPENDENCIES.txt，成功后保存bin/hex/dfu/elf/map。
+脚本不自动覆盖活动源码；若校验不符，请先检查用户改动，不要直接强行覆盖。
+本次只把V15修改的smartcar_tof.c同步到活动源码，其余24个快照文件保持V14原样。
+禁止把旧版二进制当作新版本；不执行make clean/git reset/git clean/git push。
+实际构建日志在BUILD_LOG.txt；产物哈希在FIRMWARE_SHA256SUMS.txt。

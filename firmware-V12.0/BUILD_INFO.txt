@@ -1,0 +1,10 @@
+MicroPython firmware-V12.0 build information
+Date: 2026-09-28
+Board: WEACTSTUDIO_MINI_STM32H743
+MCU: STM32H743VIT6
+MicroPython HEAD: 52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+Build directory: ports/stm32/build-WEACTSTUDIO_MINI_STM32H743-V12.0
+Command: make BOARD=WEACTSTUDIO_MINI_STM32H743 BUILD=build-WEACTSTUDIO_MINI_STM32H743-V12.0 -j2
+Result: compilation and link succeeded; firmware.bin/hex/dfu/elf/map generated.
+Link size reported by make: text=430816, data=80, bss=32404, total=463300 (0x711c4).
+Hardware flash/test: not performed.

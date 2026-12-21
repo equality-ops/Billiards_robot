@@ -1,0 +1,23 @@
+手动构建（WSL Ubuntu）
+====================
+
+推荐直接运行：
+  wsl -d Ubuntu bash /mnt/d/Users/billiards_robot/firmware-V12.0/build_firmware.sh
+
+等价核心命令：
+  cd ~/src/micropython/ports/stm32
+  make BOARD=WEACTSTUDIO_MINI_STM32H743 \
+       BUILD=build-WEACTSTUDIO_MINI_STM32H743-V12.0 \
+       -j2
+
+说明：
+- V12使用独立BUILD目录，不执行make clean，也不删除其他版本的构建结果。
+- build_firmware.sh会先校验MicroPython提交、子模块提交和V12源码SHA256。
+- 成功后复制firmware.bin/hex/dfu/elf/map到D:\Users\billiards_robot\firmware-V12.0。
+- 脚本不烧录硬件。
+
+常用烧录文件：
+- USB ROM DFU：firmware.dfu。
+- ST-Link按地址0x08000000：firmware.bin。
+- 支持Intel HEX的工具：firmware.hex。
+- firmware.elf用于调试和符号分析，不是普通DFU下载文件。

@@ -1,0 +1,19 @@
+--- firmware-V15.0/source/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
++++ firmware-V16.0/source/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
+@@ -1,7 +1,7 @@
+ /* SPDX-License-Identifier: GPL-3.0-or-later
+  * VL53L4CD register sequence derived from the user-supplied MicroPython driver
+  * (itself ported from Adafruit CircuitPython). TCA9548A protocol follows the
+- * device control-register format. STM32H743 adaptation: V13 lifecycle/diagnostics; V15 direct I2C2 routing.
++ * device control-register format. STM32H743 adaptation: V13 lifecycle/diagnostics; V16 direct I2C2 routing and constructor argument alignment.
+  */
+ #include <string.h>
+ #include "py/runtime.h"
+@@ -645,6 +645,7 @@
+ }
+ 
+ static mp_obj_t tof_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
++    // Argument indices must match allowed[] below (direct precedes freq).
+     enum { ARG_channel, ARG_capture_div, ARG_i2c, ARG_mux_addr, ARG_address, ARG_timing_budget, ARG_inter_measurement, ARG_start, ARG_direct, ARG_freq };
+     static const mp_arg_t allowed[] = {
+         {MP_QSTR_channel, MP_ARG_INT, {.u_int = 0}},

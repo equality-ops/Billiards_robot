@@ -1,0 +1,10 @@
+PASS: actual C init uses VHV 0x40 and leaves sensor stopped until start
+PASS: 108 actual C init transaction failure/rollback cases
+PASS: wrong model never gets configuration writes
+PASS: VHV readiness timeout is bounded
+PASS: final mux-close failure also rolls back started sensor
+PASS: primary errno survives cleanup failure
+PASS: failed mux-close cannot publish a successful sample
+PASS: soft reset stops both sensors before roots are released
+PASS: inter-measurement math uses a non-overflowing 64-bit product
+PASS: NACK wins over simultaneous STOP; successful STOP and timeout differentiated

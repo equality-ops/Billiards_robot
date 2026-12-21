@@ -1,0 +1,24 @@
+PASS: example Python AST (no hardware execution)
+PASS: I2C2 PB10/PB11 AF and exported board pins
+PASS: DL1X/TCA9548A API, addresses, I2C2 binding and bounded C path
+PASS: smartcar exports and ticker.capture_list DL1X dispatch
+PASS: build inclusion and soft-reset resource cleanup hooks
+PASS: balanced C delimiters (not a compiler)
+PASS: 25-file source snapshot SHA256
+PASS: V13 firmware artifact set present and non-empty
+PASS: release documentation and non-clean isolated build script
+test_eight_channels_latest_wins (test_protocol_reference.ProtocolReferenceTests.test_eight_channels_latest_wins) ... ok
+test_float_payload_can_contain_header (test_protocol_reference.ProtocolReferenceTests.test_float_payload_can_contain_header) ... ok
+test_golden_parameter (test_protocol_reference.ProtocolReferenceTests.test_golden_parameter) ... ok
+test_golden_scope_frame (test_protocol_reference.ProtocolReferenceTests.test_golden_scope_frame) ... ok
+test_invalid_channel (test_protocol_reference.ProtocolReferenceTests.test_invalid_channel) ... ok
+test_noise_corruption_resync (test_protocol_reference.ProtocolReferenceTests.test_noise_corruption_resync) ... ok
+test_split_frame (test_protocol_reference.ProtocolReferenceTests.test_split_frame) ... ok
+test_invalid_channel (test_tof_reference.TofReferenceTests.test_invalid_channel) ... ok
+test_tca_channel_masks (test_tof_reference.TofReferenceTests.test_tca_channel_masks) ... ok
+test_timing_ranges (test_tof_reference.TofReferenceTests.test_timing_ranges) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.002s
+
+OK

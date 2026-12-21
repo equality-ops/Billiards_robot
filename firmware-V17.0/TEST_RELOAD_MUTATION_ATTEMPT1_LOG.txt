@@ -1,0 +1,13 @@
+/tmp/v17-transport-4f5tc_zb/test.c: In function ‘tof_i2c_address’:
+/tmp/v17-transport-4f5tc_zb/test.c:328:63: error: unused parameter ‘len’ [-Werror=unused-parameter]
+  328 | static int tof_i2c_address(uint8_t address, bool read, size_t len, bool stop,
+      |                                                        ~~~~~~~^~~
+cc1: all warnings being treated as errors
+Traceback (most recent call last):
+  File "/mnt/d/Users/billiards_robot/firmware-V17.0/tests/test_tof_transport_c_mock.py", line 210, in <module>
+    subprocess.run(['gcc','-std=c99','-Wall','-Wextra','-Werror','-fsanitize=undefined','-g',str(c),'-o',str(exe)],check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', '-fsanitize=undefined', '-g', '/tmp/v17-transport-4f5tc_zb/test.c', '-o', '/tmp/v17-transport-4f5tc_zb/test']' returned non-zero exit status 1.

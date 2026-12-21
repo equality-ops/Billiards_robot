@@ -1,0 +1,4 @@
+PASS: Intel HEX checksums and payload match BIN at 0x08000000
+PASS: DFU CRC, target address and payload match BIN (plus alignment padding)
+PASS: ELF objcopy binary matches BIN exactly
+PASS: all five firmware SHA256 values

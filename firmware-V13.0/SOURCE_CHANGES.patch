@@ -1,0 +1,570 @@
+--- V12/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
++++ V13/ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
+@@ -1,7 +1,7 @@
+ /* SPDX-License-Identifier: GPL-3.0-or-later
+  * VL53L4CD register sequence derived from the user-supplied MicroPython driver
+  * (itself ported from Adafruit CircuitPython). TCA9548A protocol follows the
+- * device control-register format. STM32H743 adaptation: 2026-09-28.
++ * device control-register format. STM32H743 adaptation: 2026-09-30; V13 lifecycle/diagnostics.
+  */
+ #include <string.h>
+ #include "py/runtime.h"
+@@ -32,6 +32,22 @@
+ 
+ static volatile bool tof_bus_busy;
+ static bool tof_i2c_ready;
++static uint32_t tof_bus_frequency = TOF_I2C_FREQ;
++
++// Plain C state: safe to record from an IRQ and survives failed construction.
++// Latest failure remains available until the next VM initialization.
++typedef struct {
++    const char *stage;
++    int channel;
++    uint16_t reg;
++    uint16_t model_id;
++    uint8_t address;
++    uint32_t isr;
++    int error;
++    int cleanup_error;
++} tof_diag_t;
++static tof_diag_t tof_trace;
++static tof_diag_t tof_last_failure;
+ 
+ typedef struct {
+     mp_obj_base_t base;
+@@ -46,6 +62,7 @@
+     uint8_t range_status;
+     bool active;
+     bool ranging;
++    bool identified;
+     bool valid;
+     uint8_t interrupt_polarity;
+     uint32_t samples;
+@@ -101,7 +118,7 @@
+     if (tof_i2c_ready) {
+         return 0;
+     }
+-    int ret = i2c_init(I2C2, pin_B10, pin_B11, TOF_I2C_FREQ, 10);
++    int ret = i2c_init(I2C2, pin_B10, pin_B11, tof_bus_frequency, 10);
+     if (ret == 0) {
+         tof_i2c_ready = true;
+     }
+@@ -117,16 +134,19 @@
+     uint32_t spins = 1000000;
+     while (spins--) {
+         uint32_t isr = I2C2->ISR;
++        if (isr & errors) {
++            tof_trace.isr = isr;
++            return (isr & I2C_ISR_NACKF) ? -MP_ENODEV : -MP_EIO;
++        }
+         if (isr & mask) {
+             return 0;
+         }
+-        if (isr & errors) {
+-            return (isr & I2C_ISR_NACKF) ? -MP_ENODEV : -MP_EIO;
+-        }
+         if (tof_deadline_expired(start, budget)) {
++            tof_trace.isr = isr;
+             return -MP_ETIMEDOUT;
+         }
+     }
++    tof_trace.isr = I2C2->ISR;
+     return -MP_ETIMEDOUT;
+ }
+ 
+@@ -145,6 +165,8 @@
+ // Bounded, polling I2C transfer. Safe in a hard ticker IRQ: no allocation,
+ // no Python call and no HAL_GetTick dependency. Payloads are limited to 255 B.
+ static int tof_i2c_txrx(uint8_t address, const uint8_t *tx, size_t tx_len, uint8_t *rx, size_t rx_len) {
++    tof_trace.address = address;
++    tof_trace.isr = 0;
+     if (tx_len > 255 || rx_len > 255 || (tx_len == 0 && rx_len == 0)) {
+         return -MP_EINVAL;
+     }
+@@ -162,7 +184,7 @@
+     }
+     uint32_t start = mp_hal_ticks_cpu();
+     uint32_t bytes = tx_len + rx_len + 4;
+-    uint32_t budget = (uint32_t)(((uint64_t)SystemCoreClock * (2000 + bytes * 80)) / 1000000);
++    uint32_t budget = (uint32_t)(((uint64_t)SystemCoreClock * (2000 + bytes * (9000000 / tof_bus_frequency + 60))) / 1000000);
+     if (budget < SystemCoreClock / 1000) {
+         budget = SystemCoreClock / 1000;
+     }
+@@ -170,6 +192,7 @@
+     while ((I2C2->ISR & I2C_ISR_BUSY) && !tof_deadline_expired(start, budget)) {
+     }
+     if (I2C2->ISR & I2C_ISR_BUSY) {
++        tof_trace.isr = I2C2->ISR;
+         tof_i2c_recover();
+         return -MP_EBUSY;
+     }
+@@ -224,6 +247,7 @@
+ }
+ 
+ static int tof_reg_write(tof_obj_t *self, uint16_t reg, const uint8_t *data, size_t len) {
++    tof_trace.reg = reg;
+     uint8_t buf[96];
+     if (len > sizeof(buf) - 2) {
+         return -MP_EINVAL;
+@@ -235,20 +259,21 @@
+ }
+ 
+ static int tof_reg_read(tof_obj_t *self, uint16_t reg, uint8_t *data, size_t len) {
++    tof_trace.reg = reg;
+     uint8_t addr[2] = {reg >> 8, reg};
+     return tof_i2c_txrx(self->sensor_addr, addr, 2, data, len);
+ }
+ 
+ static int tof_session_begin(tof_obj_t *self) {
++    tof_trace = (tof_diag_t){.stage = "select", .channel = self->channel, .reg = 0xffff};
+     int ret = tof_i2c_init();
+     if (ret == 0) {
+         ret = tca_write(self->mux_addr, 1u << self->channel);
+     }
++    if (ret == 0) {
++        tof_trace.stage = "transfer";
++    }
+     return ret;
+-}
+-
+-static void tof_session_end(tof_obj_t *self) {
+-    (void)tca_write(self->mux_addr, 0);
+ }
+ 
+ static int tof_write_u8(tof_obj_t *self, uint16_t reg, uint8_t value) {
+@@ -334,7 +359,7 @@
+         return ret;
+     }
+     pll &= 0x03ff;
+-    uint32_t raw = ((uint32_t)1055 * value_ms * pll) / 1000;
++    uint32_t raw = ((uint64_t)1055 * value_ms * pll) / 1000;
+     uint8_t data[4] = {raw >> 24, raw >> 16, raw >> 8, raw};
+     ret = tof_reg_write(self, TOF_REG_INTERMEASUREMENT_MS, data, 4);
+     if (ret == 0) {
+@@ -355,6 +380,47 @@
+     int ret = tof_write_u8(self, TOF_REG_SYSTEM_START, 0);
+     if (ret == 0) {
+         self->ranging = false;
++    }
++    return ret;
++}
++
++// Preserve the original failure before best-effort cleanup overwrites registers.
++// A constructor failure is not published in owner[], so it must clean up here.
++static int tof_session_end(tof_obj_t *self, int ret, bool rollback) {
++    tof_diag_t failure = tof_trace;
++    int cleanup = 0;
++    if (ret != 0 && rollback && self->identified) {
++        cleanup = tof_session_begin(self);
++        if (cleanup == 0) {
++            cleanup = tof_stop_locked(self);
++            if (cleanup == 0) {
++                cleanup = tof_write_u8(self, TOF_REG_INTERRUPT_CLEAR, 1);
++            }
++        }
++    }
++    tof_trace.stage = "mux-disable";
++    tof_trace.reg = 0xffff;
++    int close_ret = tca_write(self->mux_addr, 0);
++    if (ret == 0 && close_ret != 0) {
++        failure = tof_trace;
++        ret = close_ret;
++        // Even a final mux-disable error means the constructor cannot publish
++        // the object. Stop a sensor that has already started before returning.
++        if (rollback && self->identified) {
++            cleanup = tof_session_begin(self);
++            if (cleanup == 0) {
++                cleanup = tof_stop_locked(self);
++                if (cleanup == 0) {
++                    cleanup = tof_write_u8(self, TOF_REG_INTERRUPT_CLEAR, 1);
++                }
++            }
++            close_ret = tca_write(self->mux_addr, 0);
++        }
++    }
++    if (ret != 0) {
++        failure.error = -ret;
++        failure.cleanup_error = cleanup != 0 ? -cleanup : (close_ret != 0 ? -close_ret : 0);
++        tof_last_failure = failure;
+     }
+     return ret;
+ }
+@@ -366,13 +432,31 @@
+         if (ret != 0 || ready) {
+             return ret;
+         }
+-        mp_hal_delay_ms(1);
++        mp_hal_delay_us(1000); // no pending Python exception while bus is locked
+     }
+     return -MP_ETIMEDOUT;
+ }
+ 
+ static int tof_sensor_init_locked(tof_obj_t *self, uint16_t timing_ms, uint16_t inter_ms) {
+     int ret;
++    tof_trace.stage = "model-id";
++    uint8_t id[2];
++    if ((ret = tof_reg_read(self, TOF_REG_MODEL_ID, id, 2)) != 0) {
++        return ret;
++    }
++    tof_trace.model_id = ((uint16_t)id[0] << 8) | id[1];
++    if (tof_trace.model_id != 0xebaa) {
++        return -MP_ENODEV;
++    }
++    self->identified = true;
++    // An external sensor is not reset by the MicroPython VM soft reboot.
++    tof_trace.stage = "pre-stop";
++    if ((ret = tof_stop_locked(self)) != 0
++        || (ret = tof_write_u8(self, TOF_REG_INTERRUPT_CLEAR, 1)) != 0) {
++        return ret;
++    }
++    mp_hal_delay_us(1000);
++    tof_trace.stage = "boot";
+     for (size_t i = 0; i < 1000; ++i) {
+         uint8_t status;
+         ret = tof_reg_read(self, TOF_REG_FIRMWARE_STATUS, &status, 1);
+@@ -385,17 +469,15 @@
+         if (i == 999) {
+             return -MP_ETIMEDOUT;
+         }
+-        mp_hal_delay_ms(1);
+-    }
+-    uint8_t id[2];
+-    if ((ret = tof_reg_read(self, TOF_REG_MODEL_ID, id, 2)) != 0) {
+-        return ret;
+-    }
+-    if (id[0] != 0xeb || id[1] != 0xaa) {
+-        return -MP_ENODEV;
+-    }
+-    if ((ret = tof_reg_write(self, 0x002d, tof_init_sequence, sizeof(tof_init_sequence))) != 0) {
+-        return ret;
++        mp_hal_delay_us(1000); // no pending Python exception while bus is locked
++    }
++    tof_trace.stage = "configuration";
++    // Match the ULD byte-wise configuration load; diagnostics identify the
++    // exact failing register instead of reporting only the burst start 0x2d.
++    for (size_t i = 0; i < sizeof(tof_init_sequence); ++i) {
++        if ((ret = tof_write_u8(self, 0x002d + i, tof_init_sequence[i])) != 0) {
++            return ret;
++        }
+     }
+     uint8_t mux;
+     if ((ret = tof_reg_read(self, TOF_REG_GPIO_HV_MUX_CTRL, &mux, 1)) != 0) {
+@@ -404,9 +486,13 @@
+     self->interrupt_polarity = (mux & 0x10) ? 0 : 1;
+     self->inter_measurement_ms = 0;
+     self->timing_budget_ms = 10;
+-    if ((ret = tof_start_locked(self)) != 0 || (ret = tof_wait_ready_locked(self, 1000)) != 0) {
++    // ST ULD SensorInit starts VHV with 0x40, independent of ranging mode.
++    tof_trace.stage = "vhv-calibration";
++    if ((ret = tof_write_u8(self, TOF_REG_SYSTEM_START, 0x40)) != 0
++        || (ret = tof_wait_ready_locked(self, 1000)) != 0) {
+         return ret;
+     }
++    tof_trace.stage = "timing-configuration";
+     if ((ret = tof_write_u8(self, TOF_REG_INTERRUPT_CLEAR, 1)) != 0
+         || (ret = tof_stop_locked(self)) != 0
+         || (ret = tof_write_u8(self, 0x0008, 0x09)) != 0
+@@ -416,7 +502,7 @@
+         || (ret = tof_set_timing_locked(self, timing_ms)) != 0) {
+         return ret;
+     }
+-    return tof_start_locked(self);
++    return 0;
+ }
+ 
+ // Returns 1=new sample, 0=no new sample/divider not reached, negative errno.
+@@ -438,28 +524,29 @@
+     if (ret == 0) {
+         ret = tof_ready_locked(self, &ready);
+     }
++    uint8_t result[15];
+     if (ret == 0 && ready) {
+-        uint8_t result[15];
+         ret = tof_reg_read(self, TOF_REG_RESULT_RANGE_STATUS, result, sizeof(result));
+         if (ret == 0) {
+-            uint8_t raw_status = result[0] & 0x1f;
+-            self->range_status = raw_status < 24 ? tof_status_map[raw_status] : 0xff;
+-            self->distance_mm = ((uint16_t)result[13] << 8) | result[14];
+-            self->valid = true;
+             ret = tof_write_u8(self, TOF_REG_INTERRUPT_CLEAR, 1);
+-            if (ret == 0) {
+-                ++self->samples;
+-            }
+-        }
+-    }
+-    tof_session_end(self);
+-    tof_unlock();
++        }
++    }
++    ret = tof_session_end(self, ret, false);
+     if (ret != 0) {
+         ++self->errors;
+         self->last_error = -ret;
++        tof_unlock();
+         return ret;
+     }
++    if (ready) {
++        uint8_t raw_status = result[0] & 0x1f;
++        self->range_status = raw_status < 24 ? tof_status_map[raw_status] : 0xff;
++        self->distance_mm = ((uint16_t)result[13] << 8) | result[14];
++        self->valid = true;
++        ++self->samples;
++    }
+     self->last_error = 0;
++    tof_unlock();
+     return ready ? 1 : 0;
+ }
+ 
+@@ -472,39 +559,61 @@
+     memset(MP_STATE_PORT(smartcar_tof_owner), 0, sizeof(MP_STATE_PORT(smartcar_tof_owner)));
+     tof_bus_busy = false;
+     tof_i2c_ready = false;
++    tof_bus_frequency = TOF_I2C_FREQ;
++    tof_trace = (tof_diag_t){.stage = "none", .channel = -1, .reg = 0xffff};
++    tof_last_failure = tof_trace;
+ }
+ 
+ void smartcar_tof_deinit_all(void) {
+-    uint8_t mux_addrs[TOF_COUNT];
+-    size_t mux_count = 0;
++    // Disable all IRQ captures first, while roots still keep the objects alive.
+     uint32_t state = MICROPY_BEGIN_ATOMIC_SECTION();
+     for (size_t i = 0; i < TOF_COUNT; ++i) {
+         mp_obj_t obj = MP_STATE_PORT(smartcar_tof_owner)[i];
+         if (obj != MP_OBJ_NULL) {
+-            tof_obj_t *self = MP_OBJ_TO_PTR(obj);
+-            self->active = false;
+-            bool known = false;
+-            for (size_t j = 0; j < mux_count; ++j) {
+-                known |= mux_addrs[j] == self->mux_addr;
++            ((tof_obj_t *)MP_OBJ_TO_PTR(obj))->active = false;
++        }
++    }
++    MICROPY_END_ATOMIC_SECTION(state);
++    if (tof_i2c_ready && tof_lock()) {
++        for (size_t i = 0; i < TOF_COUNT; ++i) {
++            mp_obj_t obj = MP_STATE_PORT(smartcar_tof_owner)[i];
++            if (obj != MP_OBJ_NULL) {
++                tof_obj_t *self = MP_OBJ_TO_PTR(obj);
++                int ret = tof_session_begin(self);
++                if (ret == 0) {
++                    tof_trace.stage = "soft-reset-stop";
++                    ret = tof_stop_locked(self);
++                    if (ret == 0) {
++                        ret = tof_write_u8(self, TOF_REG_INTERRUPT_CLEAR, 1);
++                    }
++                }
++                (void)tof_session_end(self, ret, false);
+             }
+-            if (!known) {
+-                mux_addrs[mux_count++] = self->mux_addr;
++        }
++        tof_unlock();
++    }
++    memset(MP_STATE_PORT(smartcar_tof_owner), 0, sizeof(MP_STATE_PORT(smartcar_tof_owner)));
++    tof_i2c_ready = false;
++}
++
++// Frequency is shared by DL1X and TCA9548A, not a per-channel property.
++static void tof_configure_frequency(mp_int_t freq) {
++    if (freq != 100000 && freq != 400000) {
++        mp_raise_ValueError(MP_ERROR_TEXT("freq must be 100000 or 400000"));
++    }
++    if ((uint32_t)freq != tof_bus_frequency) {
++        for (size_t i = 0; i < TOF_COUNT; ++i) {
++            if (MP_STATE_PORT(smartcar_tof_owner)[i] != MP_OBJ_NULL) {
++                mp_raise_ValueError(MP_ERROR_TEXT("active DL1X objects must share freq"));
+             }
+         }
+-    }
+-    MICROPY_END_ATOMIC_SECTION(state);
+-    // Best-effort shutdown before the VM roots disappear.  This path performs
+-    // no allocation and supports non-default TCA addresses as well as 0x70.
+-    if (tof_i2c_ready && tof_lock()) {
+-        for (size_t i = 0; i < mux_count; ++i) {
+-            (void)tca_write(mux_addrs[i], 0);
+-        }
+-        tof_unlock();
++        tof_bus_frequency = freq;
++        tof_i2c_ready = false;
+     }
+ }
+ 
+ static mp_obj_t tof_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
+-    enum { ARG_channel, ARG_capture_div, ARG_i2c, ARG_mux_addr, ARG_address, ARG_timing_budget, ARG_inter_measurement, ARG_start };
++    enum { ARG_channel, ARG_capture_div, ARG_i2c, ARG_mux_addr, ARG_address, ARG_timing_budget, ARG_inter_measurement, ARG_start, ARG_freq };
+     static const mp_arg_t allowed[] = {
+         {MP_QSTR_channel, MP_ARG_REQUIRED | MP_ARG_INT, {.u_int = 0}},
+         {MP_QSTR_capture_div, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 1}},
+@@ -514,6 +623,7 @@
+         {MP_QSTR_timing_budget, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 20}},
+         {MP_QSTR_inter_measurement, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 0}},
+         {MP_QSTR_start, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = true}},
++        {MP_QSTR_freq, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = TOF_I2C_FREQ}},
+     };
+     mp_arg_val_t v[MP_ARRAY_SIZE(allowed)];
+     mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, v);
+@@ -540,6 +650,7 @@
+     if (MP_STATE_PORT(smartcar_tof_owner)[channel] != MP_OBJ_NULL) {
+         mp_raise_ValueError(MP_ERROR_TEXT("TCA channel already owned by DL1X"));
+     }
++    tof_configure_frequency(v[ARG_freq].u_int);
+     tof_obj_t *self = mp_obj_malloc(tof_obj_t, type);
+     memset((uint8_t *)self + sizeof(mp_obj_base_t), 0, sizeof(*self) - sizeof(mp_obj_base_t));
+     self->channel = channel;
+@@ -555,16 +666,19 @@
+     if (ret == 0) {
+         ret = tof_sensor_init_locked(self, v[ARG_timing_budget].u_int, v[ARG_inter_measurement].u_int);
+     }
+-    if (ret == 0 && !v[ARG_start].u_bool) {
+-        ret = tof_stop_locked(self);
+-    }
+-    tof_session_end(self);
++    if (ret == 0 && v[ARG_start].u_bool) {
++        tof_trace.stage = "start";
++        ret = tof_start_locked(self);
++    }
++    ret = tof_session_end(self, ret, true);
++    if (ret == 0) {
++        self->active = true;
++        MP_STATE_PORT(smartcar_tof_owner)[channel] = MP_OBJ_FROM_PTR(self);
++    }
+     tof_unlock();
+     if (ret != 0) {
+         mp_raise_OSError(-ret);
+     }
+-    self->active = true;
+-    MP_STATE_PORT(smartcar_tof_owner)[channel] = MP_OBJ_FROM_PTR(self);
+     return MP_OBJ_FROM_PTR(self);
+ }
+ 
+@@ -623,7 +737,7 @@
+     if (ret == 0) {
+         ret = tof_ready_locked(self, &ready);
+     }
+-    tof_session_end(self);
++    ret = tof_session_end(self, ret, false);
+     tof_unlock();
+     if (ret != 0) {
+         mp_raise_OSError(-ret);
+@@ -645,7 +759,7 @@
+     if (ret == 0) {
+         ret = tof_start_locked(self);
+     }
+-    tof_session_end(self);
++    ret = tof_session_end(self, ret, false);
+     tof_unlock();
+     if (ret != 0) {
+         mp_raise_OSError(-ret);
+@@ -667,7 +781,7 @@
+     if (ret == 0) {
+         ret = tof_stop_locked(self);
+     }
+-    tof_session_end(self);
++    ret = tof_session_end(self, ret, false);
+     tof_unlock();
+     if (ret != 0) {
+         mp_raise_OSError(-ret);
+@@ -693,16 +807,25 @@
+     if (!self->active) {
+         return mp_const_none;
+     }
++    if (!tof_lock()) {
++        mp_raise_OSError(MP_EBUSY);
++    }
+     self->active = false;
+-    if (tof_lock()) {
+-        if (tof_session_begin(self) == 0) {
+-            (void)tof_stop_locked(self);
+-        }
+-        tof_session_end(self);
+-        tof_unlock();
+-    }
++    int ret = tof_session_begin(self);
++    if (ret == 0) {
++        tof_trace.stage = "deinit-stop";
++        ret = tof_stop_locked(self);
++        if (ret == 0) {
++            ret = tof_write_u8(self, TOF_REG_INTERRUPT_CLEAR, 1);
++        }
++    }
++    ret = tof_session_end(self, ret, false);
+     if (MP_STATE_PORT(smartcar_tof_owner)[self->channel] == obj) {
+         MP_STATE_PORT(smartcar_tof_owner)[self->channel] = MP_OBJ_NULL;
++    }
++    tof_unlock();
++    if (ret != 0) {
++        mp_raise_OSError(-ret);
+     }
+     return mp_const_none;
+ }
+@@ -720,14 +843,37 @@
+ static mp_obj_t tof_help(size_t n, const mp_obj_t *args) {
+     (void)n; (void)args;
+     mp_print_str(&mp_plat_print,
+-        "DL1X(channel, *, capture_div=1, i2c=2, mux_addr=0x70, address=0x29, timing_budget=20, inter_measurement=0, start=True)\n"
+-        "capture(), get(), read(), ready(), start(), stop(), status(), info(), deinit(). Distance unit: mm.\n"
++        "DL1X(channel, *, capture_div=1, i2c=2, mux_addr=0x70, address=0x29, timing_budget=20, inter_measurement=0, start=True, freq=400000)\n"
++        "capture(), get(), read(), ready(), start(), stop(), status(), info(), deinit(), diagnostics(). Distance unit: mm.\n"
+         "Use one TCA9548A channel per identical VL53L4CD. status()=(samples,errors,range_status,last_errno,valid,ranging).\n");
+     return mp_const_none;
+ }
+ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(tof_help_obj, 0, 1, tof_help);
+ 
++// Available even if DL1X(...) raises: DL1X.diagnostics(). No bus access.
++static mp_obj_t tof_diagnostics(void) {
++    tof_foreground();
++    uint32_t state = MICROPY_BEGIN_ATOMIC_SECTION();
++    tof_diag_t d = tof_last_failure;
++    MICROPY_END_ATOMIC_SECTION(state);
++    mp_obj_t dict = mp_obj_new_dict(0);
++    const char *stage = d.stage ? d.stage : "none";
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_stage), mp_obj_new_str(stage, strlen(stage)));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_channel), mp_obj_new_int(d.channel));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_address), mp_obj_new_int(d.address));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_reg), mp_obj_new_int(d.reg));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_model_id), mp_obj_new_int(d.model_id));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_errno), mp_obj_new_int(d.error));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_isr), mp_obj_new_int_from_uint(d.isr));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_cleanup_errno), mp_obj_new_int(d.cleanup_error));
++    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_freq), mp_obj_new_int_from_uint(tof_bus_frequency));
++    return dict;
++}
++static MP_DEFINE_CONST_FUN_OBJ_0(tof_diagnostics_fun_obj, tof_diagnostics);
++static MP_DEFINE_CONST_STATICMETHOD_OBJ(tof_diagnostics_obj, MP_ROM_PTR(&tof_diagnostics_fun_obj));
++
+ static const mp_rom_map_elem_t tof_locals_table[] = {
++    {MP_ROM_QSTR(MP_QSTR_diagnostics), MP_ROM_PTR(&tof_diagnostics_obj)},
+     {MP_ROM_QSTR(MP_QSTR_capture), MP_ROM_PTR(&tof_capture_obj)},
+     {MP_ROM_QSTR(MP_QSTR_get), MP_ROM_PTR(&tof_get_obj)},
+     {MP_ROM_QSTR(MP_QSTR_read), MP_ROM_PTR(&tof_read_obj)},
+@@ -744,10 +890,11 @@
+     make_new, tof_make_new, locals_dict, &tof_locals);
+ 
+ static mp_obj_t tca_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
+-    enum { ARG_address, ARG_i2c };
++    enum { ARG_address, ARG_i2c, ARG_freq };
+     static const mp_arg_t allowed[] = {
+         {MP_QSTR_address, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = TOF_DEFAULT_MUX_ADDR}},
+         {MP_QSTR_i2c, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 2}},
++        {MP_QSTR_freq, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = TOF_I2C_FREQ}},
+     };
+     mp_arg_val_t v[MP_ARRAY_SIZE(allowed)];
+     mp_arg_parse_all_kw_array(n_args, n_kw, args, MP_ARRAY_SIZE(allowed), allowed, v);
+@@ -755,6 +902,7 @@
+     if (v[ARG_i2c].u_int != 2 || v[ARG_address].u_int < 0x70 || v[ARG_address].u_int > 0x77) {
+         mp_raise_ValueError(MP_ERROR_TEXT("TCA9548A requires I2C2 and address 0x70..0x77"));
+     }
++    tof_configure_frequency(v[ARG_freq].u_int);
+     tca_obj_t *self = mp_obj_malloc(tca_obj_t, type);
+     self->address = v[ARG_address].u_int;
+     self->selected_mask = 0;
+@@ -823,7 +971,7 @@
+ 
+ static mp_obj_t tca_help(size_t n, const mp_obj_t *args) {
+     (void)n; (void)args;
+-    mp_print_str(&mp_plat_print, "TCA9548A(*, address=0x70, i2c=2): select(channel), disable(), mask(), info(). Only one channel is enabled by select().\n");
++    mp_print_str(&mp_plat_print, "TCA9548A(*, address=0x70, i2c=2, freq=400000): select(channel), disable(), mask(), info(). Only one channel is enabled by select().\n");
+     return mp_const_none;
+ }
+ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(tca_help_obj, 0, 1, tca_help);

@@ -1,0 +1,17 @@
+V14.0 手动重新构建（不烧录）：
+PowerShell：
+    wsl -d Ubuntu -u ku -- bash /mnt/d/Users/billiards_robot/firmware-V14.0/build_firmware.sh
+
+构建源码：/home/ku/src/micropython
+make目录：/home/ku/src/micropython/ports/stm32
+等价核心命令：
+    make BOARD=WEACTSTUDIO_MINI_STM32H743 BUILD=build-WEACTSTUDIO_MINI_STM32H743-V14.0 -j2
+脚本验证HEAD、依赖提交和25文件源码SHA256，全部成功后才复制五类产物到V14目录。
+不自动覆盖源码、不清理旧版本、不烧录、不执行git reset/clean/push。
+
+本次已将两个修改文件同步到WSL，其余23个文件与V13相同。
+若手动修改横幅/源码，必须先将期望的源码更新到本版快照，并重新生成SOURCE_SHA256SUMS.txt；
+不能忽略哈希失败或用旧哈希冒充新源码。建议新改动继续创建新版本目录。
+
+完整源码仓库的HEAD：52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+source/只是覆盖快照，必须搭配上述MicroPython源码和DEPENDENCIES.txt中的依赖。

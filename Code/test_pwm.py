@@ -13,7 +13,7 @@ counter = 0
 counter_MAX = 100
 def pit1_callback(ticker_obj):
     global pit1_ready, counter
-    # 这里可以在中断中读取编码器计数值，或者设置一个标志位，在主循环中读取。
+
     pit1_ready = True
     counter += 1
     if counter >= counter_MAX:

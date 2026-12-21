@@ -1,0 +1,9 @@
+V15.0 相对 V14.0 — 2026-10-15
+- 仅修改smartcar_tof.c：新增DL1X(..., direct=False)关键字，channel缺省0。
+- direct=True使用I2C2 PB10/PB11直连单只VL53L4CD，不进行任何TCA选择/关闭事务。
+- 正常采集、初始化失败回滚、deinit及软复位共用模式感知的会话层。
+- 直连与所有TCA模式DL1X互斥，重复直连构造被拒绝；TCA对象总线操作也受保护。
+- diagnostics新增direct字段，直连channel=-1；info/help显示直连用法。
+- 保留V14 ticker软回调、全部引脚/定时器、传感器算法、总线频率默认值及原TCA用法。
+- 新增直连扫描、测距、生命周期、真实软复位和ticker示例；扩展实际C故障注入测试。
+- 不支持多只同地址TOF直并、不添加其他I2C控制器、不自动驱动XSHUT或修改传感器地址。

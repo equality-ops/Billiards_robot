@@ -1,0 +1,5 @@
+PASS: 72 actual-C transfer cases: 100k/400k, foreground/IRQ/masked, 1..255-byte write/read/repeated START
+PASS: TCA single-byte transfer retained
+PASS: 63 fault/timeout cases, exact phase/index/ISR/CR2 preservation, NACK+STOP priority, retry after recovery, no STOP on ARLO
+PASS: unexpected STOP, BUSY timeout, frozen-cycle-counter wait/recovery spin caps
+PASS: no lazy init in hard IRQ/masked context, init errors, cycle wraparound, invalid transfers have no MMIO side effects

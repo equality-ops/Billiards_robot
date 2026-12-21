@@ -1,2123 +1,406 @@
-firmware-V9.0 引脚与资源分配（2026-09-19；源码版，未编译/未上板验证）
-板卡：WEACTSTUDIO_MINI_STM32H743 / STM32H743VIT6
-
-一、既有默认定时器（保持不变）
-encoder("A0","A1") -> TIM2_CH1/CH2
-encoder("A6","A7") -> TIM3_CH1/CH2
-encoder("C6","C7") -> TIM8_CH1/CH2（不是 TIM3）
-encoder("E9","E11") -> TIM1_CH1/CH2
- ticker(0/1/2/3) -> TIM12/13/14/15
-所有 timer= 覆盖均需硬件支持、资源空闲，不能凭参数创造任意引脚复用。
-
-二、新增 MOTOR_CONTROLLER（index=0..3，PWM+DIR；均为 3.3V 控制信号）
-index  PWM引脚  默认定时器/通道  DIR引脚  timer=可选硬件范围
-0      PD14     TIM4_CH3         PD15     4
-1      PA2      TIM5_CH3         PA3      2,5,15
-2      PB8      TIM16_CH1        PD3      4,16
-3      PB9      TIM17_CH1        PD5      4,17
-不填 timer 时自动选择上表默认值。以上4个默认TIM互不重复，也不占用原编码器/ticker的默认TIM。
-覆盖为 TIM2/TIM15 会和对应编码器/ticker冲突；TIM4 只允许一个 smartcar 对象独占，不共享不同通道。
-同一个 index 不能重复创建，即使选择不同 timer 也不行。
-常量：PWM_D14_DIR_D15 / PWM_A2_DIR_A3 / PWM_B8_DIR_D3 / PWM_B9_DIR_D5。
-
-三、新增 KEY_HANDLER
-KEY1=PC0，KEY2=PC1，KEY3=PC2，KEY4=PC3。
-输入内部上拉，按键接对应GPIO与GND，按下低电平；外接四键，不是核心板K1。
-板上 K1=PC13（当前板配置为高电平按下）；LED=PE3，均保留。
-不独占定时器；通过 ticker.capture_list(key) 扫描，period 与 ticker.start() 周期一致。
-
-四、新增 IMU660RX / IMU963RX
-共用专用 SPI2：SCK=PB13，MISO=PB14，MOSI=PB15，模式0，时钟不高于10MHz。
-IMU660RX 的 CS=PB12；本版支持 IMU660RB（LSM6DSR）。
-IMU963RX 的 CS=PE4；本版支持 IMU963RA（LSM6DSR + QMC5883L）。
-两个传感器可以共享三根SPI信号线，每种最多一个；CS不同，GND共地。
-未实例化/未上电的SPI从设备也必须保证CS处于高电平，建议CS外接上拉，避免争用MISO。
-其他660/963后缀并不保证兼容；WHO_AM_I检查不通过会报错，而不是返回伪数据。
-不独占定时器，采集可挂接ticker；初始化/销毁/手动read在主循环中执行。
-
-五、新增 WIRELESS_UART（2个可独立使用的串口，8N1）
-uart=3（默认）：PD8=TX，PD9=RX。
-uart=7：PE8=TX，PE7=RX。
-连接：MCU TX->模块RX，MCU RX<-模块TX，GND共地。逻辑电平3.3V；不可直接接RS232电平。
-默认460800波特率，按实际模块参数调整；本实现只有TX/RX，不实现模块BUSY/RTS握手。
-模块电源电压请按该模块手册接，不要把电源电压与GPIO逻辑电平混淆。
-
-六、必须遵守的复用限制（原生接口不可能同时全部使用）
-1. MOTOR0 占用 PD14/PD15 和 TIM4，不能同时使用原 machine.PWM 的 PWM0/PWM1。
-2. MOTOR1 占用 PA2/PA3，不能同时使用默认 UART2、这两脚ADC；TIM5也不能给pyb.Servo使用。
-3. MOTOR2/3 占用 PB8/PB9，不能同时使用默认 I2C1 或这些引脚的FDCAN1；可改用 I2C2=PB10/PB11。
-4. KEY_HANDLER 占用 PC0..PC3，不能再给 ADC_Group/machine.ADC/其他GPIO输出使用这些脚。
-   所有默认编码器/电机/四键启用时，ADC可优先考虑PA4/PA5/PB0/PB1/PC4/PC5，再核对实际接线。
-5. IMU 占用 SPI2，不要再创建 machine.SPI(2)/pyb.SPI(2)，也不能用UART5(PB13/PB12)。
-   IMU963占用PE4，不能同时作为原SPI4默认NSS；SPI4若要用需另选软件CS并核对接线。
-6. WIRELESS_UART(3/7) 与原生 UART(3/7) 是同一硬件，不能分别给两个对象/设备重复配置。
-7. UART6 PC6/PC7 仍与第三组编码器冲突；不要重新初始化UART6。
-8. smartcar的timer登记表能阻止其自身encoder/ticker/motor互抢。
-   motor额外拒绝已经运行的native timer；无线拒绝已开启的native UART；IMU拒绝已初始化的native SPI2。
-   这不是系统级引脚锁：随后用native Pin/PWM/Timer/SPI/UART/ADC等仍能改写硬件，请勿这样做。
-9. USB PA11/PA12、SWD PA13/PA14、板载SPI/QSPI Flash、SD卡引脚保持原配置，不能挪作新接口。
-   Flash: PD6/PB3/PD7/PB4；QSPI: PB6/PB2/PD11/PD12/PE2/PD13；SD: PC8..PC12/PD2/PD4。
-   RTC晶振PC14/PC15保留。
-
-七、板上查询
-machine.pinmap("MOTOR"), machine.pinmap("KEY"), machine.pinmap("IMU"), machine.pinmap("WIRELESS")
-原 PIN/UART/SPI/I2C/ADC/PWM/RESERVED 查询保留；没有 IIC 别名。
-pinmap是静态配置说明，不是实时占用检测。
-
-八、电机安全
-GPIO只连接外部电机驱动器控制端，不可直接驱动电机。先断开动力电源/架空车轮测试。
-构造默认duty=0；deinit/软复位将活动电机PWM强制拉低。
-此实现不提供电流闭环、驱动死区或机械急停，方向切换先停转再反向，外部驱动应有硬件使能/急停。
-原生外设重配、程序失控、掉电等不受软件停机钩子保证。
-
-
-================ 历史默认分配与完整AF参考表 ================
-注意：下面V5等旧版本的“推荐”是历史配置，不表示可与V8电机/按键/IMU/无线同时启用。
-以本文件顶部V8冲突矩阵为准；全AF表只表示硬件复用能力。
-
-====================================================================================================
-V5.0 固件固定分配速查（引脚分配与 V4.0 相同）
-====================================================================================================
-版本：firmware-V5.0
-板卡：WEACTSTUDIO_MINI_STM32H743
-MCU：STM32H743VIT6
-
-V5.0 变更说明：删除重复的 machine.IIC 和 machine.pinmap("IIC")，只保留标准 machine.I2C。
-V4.0 将 PWM 查询元组容量从 40 提高到 64 的修复继续保留；引脚分配没有改变。
-
-本节是“固件已经配置好的默认引脚”。后面的完整 AF 表表示芯片可能支持的复用功能，
-两者不能混为一谈。同一物理引脚同一时刻只能承担一种功能。
-
-1. machine 新增接口
-   machine.pinmap()             查询全部推荐分配
-   machine.pinmap("PIN")        查询可用 Pin 名称
-   machine.pinmap("UART")       查询 UART 默认分配
-   machine.pinmap("SPI")        查询 SPI 默认分配
-   machine.pinmap("I2C")        查询 I2C 默认分配
-   machine.pinmap("ADC")        查询 ADC 推荐引脚
-   machine.pinmap("PWM")        查询 PWM 推荐引脚
-   machine.pinmap("RESERVED")   查询保留资源
-
-2. UART 默认分配（TX, RX）
-   UART1: PA9,  PA10   条件使用：与 USB VBUS/ID 辅助信号有关
-   UART2: PA2,  PA3    推荐
-   UART3: PD8,  PD9    推荐
-   UART4: PD1,  PD0    推荐
-   UART5: PB13, PB12   条件使用：与 SPI2 冲突
-   UART6: PC6,  PC7    条件使用：与 smartcar TIM8 编码器冲突
-   UART7: PE8,  PE7    推荐
-   UART8: PE1,  PE0    推荐
-
-3. SPI 默认分配（SCK, MOSI, MISO, 软件 NSS/CS）
-   SPI1: PB3,  PD7,  PB4,  PD6   保留：板载 SPI Flash
-   SPI2: PB13, PB15, PB14, PB12  推荐；与 UART5 冲突
-   SPI3: PB3,  PB5,  PB4,  PA4   保留：与板载资源重叠
-   SPI4: PE12, PE14, PE13, PE4   推荐；PE4 用作软件片选
-
-4. I2C 默认分配（SCL, SDA）
-   I2C1: PB8,  PB9    推荐；与 CAN1/FDCAN1 引脚重叠
-   I2C2: PB10, PB11   推荐
-
-5. ADC
-   芯片/当前板卡可用模拟输入：
-   PA0 PA1 PA2 PA3 PA4 PA5 PA6 PA7 PB0 PB1 PC0 PC1 PC2 PC3 PC4 PC5
-   V3.0 推荐别名：
-   ADC0=PC0, ADC1=PC1, ADC2=PC2, ADC3=PC3, ADC4=PC4, ADC5=PC5
-
-6. PWM
-   PWM0=PD14=TIM4_CH3
-   PWM1=PD15=TIM4_CH4
-   PWM0/PWM1 共用 TIM4：频率共享，占空比可以分别设置。
-
-7. 新增 pins.csv 易读别名
-   UART2_TX=PA2, UART2_RX=PA3, UART3_TX=PD8, UART3_RX=PD9
-   UART4_TX=PD1, UART4_RX=PD0, UART7_TX=PE8, UART7_RX=PE7
-   UART8_TX=PE1, UART8_RX=PE0
-   SPI2_NSS=PB12, SPI2_SCK=PB13, SPI2_MISO=PB14, SPI2_MOSI=PB15
-   SPI4_NSS=PE4, SPI4_SCK=PE12, SPI4_MISO=PE13, SPI4_MOSI=PE14
-   I2C1_SCL=PB8, I2C1_SDA=PB9, I2C2_SCL=PB10, I2C2_SDA=PB11
-   ADC0=PC0, ADC1=PC1, ADC2=PC2, ADC3=PC3, ADC4=PC4, ADC5=PC5
-   PWM0=PD14, PWM1=PD15
-
-8. smartcar 定时器资源
-   编码器：PA0/PA1->TIM2，PA6/PA7->TIM3，PC6/PC7->TIM8，PE9/PE11->TIM1
-   ticker：ticker(0)->TIM12，ticker(1)->TIM13，ticker(2)->TIM14，ticker(3)->TIM15
-   推荐 PWM 使用 TIM4，因此不占用上述 encoder/ticker 定时器。
-
-9. 保留或谨慎使用
-   USB：PA11/PA12；PA9/PA10 还涉及 VBUS/ID
-   SWD：PA13/PA14
-   板载 SPI Flash：PB3/PB4/PD6/PD7
-   板载 QSPI：PB2/PB6/PD11/PD12/PD13/PE2
-   SD 卡：PC8/PC9/PC10/PC11/PC12/PD2/PD4
-   RTC 晶振：PC14/PC15
-   板载 LED/按键：PE3/PC13
-
-10. 最简查询
-    import machine
-    print(machine.pinmap())
-    print(machine.pinmap("UART"))
-    print(hasattr(machine, "IIC"))  # V5.0 应输出 False
-
-====================================================================================================
-STM32H743 GPIO 引脚复用功能汇总
-====================================================================================================
-生成日期：2026-09-18
-目标固件板卡：WEACTSTUDIO_MINI_STM32H743
-目标MCU：STM32H743VIT6
-
-数据来源：
-1. \\wsl.localhost\Ubuntu\home\ku\src\micropython\ports\stm32\boards\stm32h743_af.csv
-2. \\wsl.localhost\Ubuntu\home\ku\src\micropython\ports\stm32\boards\WEACTSTUDIO_MINI_STM32H743\pins.csv
-3. \\wsl.localhost\Ubuntu\home\ku\src\micropython\ports\stm32\boards\WEACTSTUDIO_MINI_STM32H743\mpconfigboard.h
-
-重要说明：
-1. 本文的 AF0～AF15 与 ADC 信息来自当前 MicroPython 源码中的 stm32h743_af.csv。
-2. 完整AF表覆盖 STM32H743 系列可能具备的 PortA～PortK GPIO，共 172 条引脚记录。
-3. 不同封装引出的实际引脚不同。STM32H743VIT6 是特定封装，并不是下方 PortA～PortK 的每个引脚都一定物理引出。
-4. “未在当前板卡 pins.csv 中定义”只表示当前 MicroPython 板卡配置没有给它建立 Python 名称，不能单独证明该焊盘在封装上存在或不存在。
-5. 电源、地、NRST、BOOT、VCAP、晶振电源等专用脚没有 AF0～AF15 复用表，本文重点汇总 GPIO 复用功能。
-6. 同一个引脚同一时刻只能选择一种工作模式。选择某个外设复用功能后，不能同时把它当普通GPIO、ADC或另一个外设使用。
-7. AF编号非常重要，例如 PA0 的 TIM2_CH1 位于 AF1。底层初始化必须同时选择正确引脚和正确AF编号。
-8. 表内功能名称保持 MicroPython/ST 原始命名；CAN1/CAN2 等旧命名可能在较新资料中写作 FDCAN1/FDCAN2。
-
-----------------------------------------------------------------------------------------------------
-一、当前 WEACTSTUDIO_MINI_STM32H743 板卡在 pins.csv 中定义的引脚
-----------------------------------------------------------------------------------------------------
-以下名称可作为 MicroPython 板卡引脚名称使用；具体是否已被板载外设占用还要查看后面的“重要用途”。
-
-PortA: A0=PA0, A1=PA1, A10=PA10, A11=PA11, A12=PA12, A15=PA15, A2=PA2, A3=PA3, A4=PA4, A5=PA5, A6=PA6, A7=PA7, A8=PA8, A9=PA9
-PortB: B0=PB0, B1=PB1, B10=PB10, B11=PB11, B12=PB12, B13=PB13, B14=PB14, B15=PB15, B2=PB2, B3=PB3, B4=PB4, B5=PB5, B6=PB6, B7=PB7, B8=PB8, B9=PB9
-PortC: C0=PC0, C1=PC1, C10=PC10, C11=PC11, C12=PC12, C13=PC13, C2=PC2, C3=PC3, C4=PC4, C5=PC5, C6=PC6, C7=PC7, C8=PC8, C9=PC9
-PortD: D0=PD0, D1=PD1, D10=PD10, D11=PD11, D12=PD12, D13=PD13, D14=PD14, D15=PD15, D2=PD2, D3=PD3, D4=PD4, D5=PD5, D6=PD6, D7=PD7, D8=PD8, D9=PD9
-PortE: E0=PE0, E1=PE1, E10=PE10, E11=PE11, E12=PE12, E13=PE13, E14=PE14, E15=PE15, E2=PE2, E3=PE3, E4=PE4, E5=PE5, E6=PE6, E7=PE7, E8=PE8, E9=PE9
-
-板卡特殊别名：
-  KEY_1                    -> PC13
-  LED_BLUE                 -> PE3
-  OSC32_IN                 -> PC14
-  OSC32_OUT                -> PC15
-  OTG_FS_OVER_CURRENT      -> PG7
-  OTG_FS_POWER             -> PD10
-  QSPI_CLK                 -> PB2
-  QSPI_CS                  -> PB6
-  QSPI_D0                  -> PD11
-  QSPI_D1                  -> PD12
-  QSPI_D2                  -> PE2
-  QSPI_D3                  -> PD13
-  SDIO_CK                  -> PC12
-  SDIO_CMD                 -> PD2
-  SDIO_D0                  -> PC8
-  SDIO_D1                  -> PC9
-  SDIO_D2                  -> PC10
-  SDIO_D3                  -> PC11
-  SD_SW                    -> PD4
-  USB_DM                   -> PA11
-  USB_DP                   -> PA12
-  USB_ID                   -> PA10
-  USB_VBUS                 -> PA9
-
-----------------------------------------------------------------------------------------------------
-二、当前板卡/固件的重要占用和建议
-----------------------------------------------------------------------------------------------------
-PA0:
-  - smartcar编码器推荐：TIM2_CH1（与PA1配对时占用TIM2）
-PA1:
-  - smartcar编码器推荐：TIM2_CH2（与PA0配对时占用TIM2）
-PA6:
-  - smartcar编码器推荐：TIM3_CH1（与PA7配对时占用TIM3）
-PA7:
-  - smartcar编码器推荐：TIM3_CH2（与PA6配对时占用TIM3）
-PA9:
-  - USB VBUS检测；同时配置为UART1_TX候选
-PA10:
-  - USB ID；同时配置为UART1_RX候选
-PA11:
-  - USB FS DM；固件USB通信的重要引脚，不建议改作其他功能
-PA12:
-  - USB FS DP；固件USB通信的重要引脚，不建议改作其他功能
-PA13:
-  - SWDIO调试/下载引脚；pins.csv默认未开放
-PA14:
-  - SWCLK调试/下载引脚；pins.csv默认未开放
-PB2:
-  - 板载QSPI Flash时钟 QSPI_CLK
-PB3:
-  - 板载SPI Flash时钟；SPI1_SCK；同时可能涉及JTDO/TRACESWO
-PB4:
-  - 板载SPI Flash MISO；SPI1_MISO；同时可能涉及NJTRST
-PB6:
-  - 板载QSPI Flash片选 QSPI_CS
-PC0:
-  - smartcar ADC_Group推荐模拟输入之一
-PC1:
-  - smartcar ADC_Group推荐模拟输入之一
-PC2:
-  - smartcar ADC_Group推荐模拟输入之一
-PC3:
-  - smartcar ADC_Group推荐模拟输入之一
-PC4:
-  - smartcar ADC_Group推荐模拟输入之一
-PC5:
-  - smartcar ADC_Group推荐模拟输入之一
-PC6:
-  - smartcar编码器推荐：TIM8_CH1（与PC7配对时占用TIM8）；也配置为UART6_TX候选
-PC7:
-  - smartcar编码器推荐：TIM8_CH2（与PC6配对时占用TIM8）；也配置为UART6_RX候选
-PC8:
-  - SDMMC1 D0
-PC9:
-  - SDMMC1 D1
-PC10:
-  - SDMMC1 D2（V3.0 保留给 SD 卡；UART4 默认已改为 PD1/PD0）
-PC11:
-  - SDMMC1 D3（V3.0 保留给 SD 卡；UART4 默认已改为 PD1/PD0）
-PC12:
-  - SDMMC1 CK
-PC13:
-  - 板载K1按键 KEY_1
-PC14:
-  - 32.768kHz低速晶振 OSC32_IN
-PC15:
-  - 32.768kHz低速晶振 OSC32_OUT
-PD2:
-  - SDMMC1 CMD
-PD4:
-  - SD卡检测 SD_SW
-PD6:
-  - 板载SPI Flash片选；SPI1_NSS
-PD7:
-  - 板载SPI Flash MOSI；SPI1_MOSI
-PD10:
-  - USB OTG FS电源控制 OTG_FS_POWER
-PD11:
-  - 板载QSPI Flash IO0
-PD12:
-  - 板载QSPI Flash IO1
-PD13:
-  - 板载QSPI Flash IO3
-PE2:
-  - 板载QSPI Flash IO2
-PE3:
-  - 板载蓝色LED LED_BLUE
-PE9:
-  - smartcar编码器推荐：TIM1_CH1（与PE11配对时占用TIM1）
-PE11:
-  - smartcar编码器推荐：TIM1_CH2（与PE9配对时占用TIM1）；V3.0 的 SPI4_NSS 已改为 PE4
-PG7:
-  - USB OTG FS过流检测 OTG_FS_OVER_CURRENT
-
-smartcar ticker 定时器分配（不直接对应某个外部引脚）：
-  ticker(0) -> TIM12
-  ticker(1) -> TIM13
-  ticker(2) -> TIM14
-  ticker(3) -> TIM15
-
-----------------------------------------------------------------------------------------------------
-三、STM32H743 完整 GPIO AF0～AF15 与 ADC 功能表
-----------------------------------------------------------------------------------------------------
-阅读示例：
-  AF1 : TIM2_CH1 / TIM2_ETR
-表示把该引脚配置成 Alternate Function 1 时，可选择相应 TIM2 功能。斜杠表示该AF槽位中列出的可选信号。
-
-
-####################################################################################################
-# PortA（本AF表共 18 条记录）
-####################################################################################################
-
-[PA0]
-  当前板卡MicroPython名称：A0
-  当前板卡/固件重要用途：
-    - smartcar编码器推荐：TIM2_CH1（与PA1配对时占用TIM2）
-  AF1 : TIM2_CH1/TIM2_ETR
-  AF2 : TIM5_CH1
-  AF3 : TIM8_ETR
-  AF4 : TIM15_BKIN
-  AF7 : USART2_CTS/USART2_NSS
-  AF8 : UART4_TX
-  AF9 : SDMMC2_CMD
-  AF10: SAI2_SD_B
-  AF11: ETH_MII_CRS
-  AF15: EVENTOUT
-  ADC : ADC1_INP16
-
-[PA0_C]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  ADC : ADC12_INP0
-
-[PA1]
-  当前板卡MicroPython名称：A1
-  当前板卡/固件重要用途：
-    - smartcar编码器推荐：TIM2_CH2（与PA0配对时占用TIM2）
-  AF1 : TIM2_CH2
-  AF2 : TIM5_CH2
-  AF3 : LPTIM3_OUT
-  AF4 : TIM15_CH1N
-  AF7 : USART2_RTS
-  AF8 : UART4_RX
-  AF9 : QUADSPI_BK1_IO3
-  AF10: SAI2_MCK_B
-  AF11: ETH_MII_RX_CLK/ETH_RMII_REF_CLK
-  AF14: LCD_R2
-  AF15: EVENTOUT
-  ADC : ADC1_INN16/ADC1_INP17/ADC12_INP1
-
-[PA1_C]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  ADC : ADC12_INP1
-
-[PA2]
-  当前板卡MicroPython名称：A2
-  AF1 : TIM2_CH3
-  AF2 : TIM5_CH3
-  AF3 : LPTIM4_OUT
-  AF4 : TIM15_CH1
-  AF7 : USART2_TX
-  AF8 : SAI2_SCK_B
-  AF11: ETH_MDIO
-  AF12: MDIOS_MDIO
-  AF14: LCD_R1
-  AF15: EVENTOUT
-  ADC : ADC12_INP14
-
-[PA3]
-  当前板卡MicroPython名称：A3
-  AF1 : TIM2_CH4
-  AF2 : TIM5_CH4
-  AF3 : LPTIM5_OUT
-  AF4 : TIM15_CH2
-  AF7 : USART2_RX
-  AF9 : LCD_B2
-  AF10: OTG_HS_ULPI_D0
-  AF11: ETH_MII_COL
-  AF14: LCD_B5
-  AF15: EVENTOUT
-  ADC : ADC12_INP15
-
-[PA4]
-  当前板卡MicroPython名称：A4
-  AF2 : TIM5_ETR
-  AF5 : SPI1_NSS/I2S1_WS
-  AF6 : SPI3_NSS/I2S3_WS
-  AF7 : USART2_CK
-  AF8 : SPI6_NSS
-  AF12: OTG_HS_SOF
-  AF13: DCMI_HSYNC
-  AF14: LCD_VSYNC
-  AF15: EVENTOUT
-  ADC : ADC12_INP18
-
-[PA5]
-  当前板卡MicroPython名称：A5
-  AF1 : TIM2_CH1/TIM2_ETR
-  AF3 : TIM8_CH1N
-  AF5 : SPI1_SCK/I2S1_CK
-  AF8 : SPI6_SCK
-  AF10: OTG_HS_ULPI_CK
-  AF14: LCD_R4
-  AF15: EVENTOUT
-  ADC : ADC12_INN18/ADC12_INP19
-
-[PA6]
-  当前板卡MicroPython名称：A6
-  当前板卡/固件重要用途：
-    - smartcar编码器推荐：TIM3_CH1（与PA7配对时占用TIM3）
-  AF1 : TIM1_BKIN
-  AF2 : TIM3_CH1
-  AF3 : TIM8_BKIN
-  AF5 : SPI1_MISO/I2S1_SDI
-  AF8 : SPI6_MISO
-  AF9 : TIM13_CH1
-  AF10: TIM8_BKIN_COMP12
-  AF11: MDIOS_MDC
-  AF12: TIM1_BKIN_COMP12
-  AF13: DCMI_PIXCLK
-  AF14: LCD_G2
-  AF15: EVENTOUT
-  ADC : ADC12_INP3
-
-[PA7]
-  当前板卡MicroPython名称：A7
-  当前板卡/固件重要用途：
-    - smartcar编码器推荐：TIM3_CH2（与PA6配对时占用TIM3）
-  AF1 : TIM1_CH1N
-  AF2 : TIM3_CH2
-  AF3 : TIM8_CH1N
-  AF5 : SPI1_MOSI/I2S1_SDO
-  AF8 : SPI6_MOSI
-  AF9 : TIM14_CH1
-  AF11: ETH_MII_RX_DV/ETH_RMII_CRS_DV
-  AF12: FMC_SDNWE
-  AF15: EVENTOUT
-  ADC : ADC12_INN3/ADC12_INP7
-
-[PA8]
-  当前板卡MicroPython名称：A8
-  AF0 : MCO1
-  AF1 : TIM1_CH1
-  AF2 : HRTIM_CHB2
-  AF3 : TIM8_BKIN2
-  AF4 : I2C3_SCL
-  AF7 : USART1_CK
-  AF10: OTG_FS_SOF
-  AF11: UART7_RX
-  AF12: TIM8_BKIN2_COMP12
-  AF13: LCD_B3
-  AF14: LCD_R6
-  AF15: EVENTOUT
-
-[PA9]
-  当前板卡MicroPython名称：A9, USB_VBUS
-  当前板卡/固件重要用途：
-    - USB VBUS检测；同时配置为UART1_TX候选
-  AF1 : TIM1_CH2
-  AF2 : HRTIM_CHC1
-  AF3 : LPUART1_TX
-  AF4 : I2C3_SMBA
-  AF5 : SPI2_SCK/I2S2_CK
-  AF7 : USART1_TX
-  AF9 : CAN1_RXFD
-  AF11: ETH_TX_ER
-  AF13: DCMI_D0
-  AF14: LCD_R5
-  AF15: EVENTOUT
-
-[PA10]
-  当前板卡MicroPython名称：A10, USB_ID
-  当前板卡/固件重要用途：
-    - USB ID；同时配置为UART1_RX候选
-  AF1 : TIM1_CH3
-  AF2 : HRTIM_CHC2
-  AF3 : LPUART1_RX
-  AF7 : USART1_RX
-  AF9 : CAN1_TXFD
-  AF10: OTG_FS_ID
-  AF11: MDIOS_MDIO
-  AF12: LCD_B4
-  AF13: DCMI_D1
-  AF14: LCD_B1
-  AF15: EVENTOUT
-
-[PA11]
-  当前板卡MicroPython名称：A11, USB_DM
-  当前板卡/固件重要用途：
-    - USB FS DM；固件USB通信的重要引脚，不建议改作其他功能
-  AF1 : TIM1_CH4
-  AF2 : HRTIM_CHD1
-  AF3 : LPUART1_CTS
-  AF5 : SPI2_NSS/I2S2_WS
-  AF6 : UART4_RX
-  AF7 : USART1_CTS/USART1_NSS
-  AF9 : CAN1_RX
-  AF10: OTG_FS_DM
-  AF14: LCD_R4
-  AF15: EVENTOUT
-
-[PA12]
-  当前板卡MicroPython名称：A12, USB_DP
-  当前板卡/固件重要用途：
-    - USB FS DP；固件USB通信的重要引脚，不建议改作其他功能
-  AF1 : TIM1_ETR
-  AF2 : HRTIM_CHD2
-  AF3 : LPUART1_RTS
-  AF5 : SPI2_SCK/I2S2_CK
-  AF6 : UART4_TX
-  AF7 : USART1_RTS
-  AF8 : SAI2_FS_B
-  AF9 : CAN1_TX
-  AF10: OTG_FS_DP
-  AF14: LCD_R5
-  AF15: EVENTOUT
-
-[PA13]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  当前板卡/固件重要用途：
-    - SWDIO调试/下载引脚；pins.csv默认未开放
-  AF0 : JTMS/SWDIO
-  AF15: EVENTOUT
-
-[PA14]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  当前板卡/固件重要用途：
-    - SWCLK调试/下载引脚；pins.csv默认未开放
-  AF0 : JTCK/SWCLK
-  AF15: EVENTOUT
-
-[PA15]
-  当前板卡MicroPython名称：A15
-  AF0 : JTDI
-  AF1 : TIM2_CH1/TIM2_ETR
-  AF2 : HRTIM_FLT1
-  AF4 : HDMI_CEC
-  AF5 : SPI1_NSS/I2S1_WS
-  AF6 : SPI3_NSS/I2S3_WS
-  AF7 : SPI6_NSS
-  AF8 : UART4_RTS
-  AF11: UART7_TX
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortB（本AF表共 16 条记录）
-####################################################################################################
-
-[PB0]
-  当前板卡MicroPython名称：B0
-  AF1 : TIM1_CH2N
-  AF2 : TIM3_CH3
-  AF3 : TIM8_CH2N
-  AF6 : DFSDM_CKOUT
-  AF8 : UART4_CTS
-  AF9 : LCD_R3
-  AF10: OTG_HS_ULPI_D1
-  AF11: ETH_MII_RXD2
-  AF14: LCD_G1
-  AF15: EVENTOUT
-  ADC : ADC12_INN5/ADC12_INP9
-
-[PB1]
-  当前板卡MicroPython名称：B1
-  AF1 : TIM1_CH3N
-  AF2 : TIM3_CH4
-  AF3 : TIM8_CH3N
-  AF6 : DFSDM_DATIN1
-  AF9 : LCD_R6
-  AF10: OTG_HS_ULPI_D2
-  AF11: ETH_MII_RXD3
-  AF14: LCD_G0
-  AF15: EVENTOUT
-  ADC : ADC12_INP5
-
-[PB2]
-  当前板卡MicroPython名称：B2, QSPI_CLK
-  当前板卡/固件重要用途：
-    - 板载QSPI Flash时钟 QSPI_CLK
-  AF2 : SAI1_D1
-  AF4 : DFSDM_CKIN1
-  AF6 : SAI1_SD_A
-  AF7 : SPI3_MOSI/I2S3_SDO
-  AF8 : SAI4_SD_A
-  AF9 : QUADSPI_CLK
-  AF10: SAI4_D1
-  AF11: ETH_TX_ER
-  AF15: EVENTOUT
-
-[PB3]
-  当前板卡MicroPython名称：B3
-  当前板卡/固件重要用途：
-    - 板载SPI Flash时钟；SPI1_SCK；同时可能涉及JTDO/TRACESWO
-  AF0 : JTDO/TRACESWO
-  AF1 : TIM2_CH2
-  AF2 : HRTIM_FLT4
-  AF5 : SPI1_SCK/I2S1_CK
-  AF6 : SPI3_SCK/I2S3_CK
-  AF8 : SPI6_SCK
-  AF9 : SDMMC2_D2
-  AF11: UART7_RX
-  AF15: EVENTOUT
-
-[PB4]
-  当前板卡MicroPython名称：B4
-  当前板卡/固件重要用途：
-    - 板载SPI Flash MISO；SPI1_MISO；同时可能涉及NJTRST
-  AF0 : NJTRST
-  AF1 : TIM16_BKIN
-  AF2 : TIM3_CH1
-  AF3 : HRTIM_EEV6
-  AF5 : SPI1_MISO/I2S1_SDI
-  AF6 : SPI3_MISO/I2S3_SDI
-  AF7 : SPI2_NSS/I2S2_WS
-  AF8 : SPI6_MISO
-  AF9 : SDMMC2_D3
-  AF11: UART7_TX
-  AF15: EVENTOUT
-
-[PB5]
-  当前板卡MicroPython名称：B5
-  AF1 : TIM17_BKIN
-  AF2 : TIM3_CH2
-  AF3 : HRTIM_EEV7
-  AF4 : I2C1_SMBA
-  AF5 : SPI1_MOSI/I2S1_SDO
-  AF6 : I2C4_SMBA
-  AF7 : SPI3_MOSI/I2S3_SDO
-  AF8 : SPI6_MOSI
-  AF9 : CAN2_RX
-  AF10: OTG_HS_ULPI_D7
-  AF11: ETH_PPS_OUT
-  AF12: FMC_SDCKE1
-  AF13: DCMI_D10
-  AF14: UART5_RX
-  AF15: EVENTOUT
-
-[PB6]
-  当前板卡MicroPython名称：B6, QSPI_CS
-  当前板卡/固件重要用途：
-    - 板载QSPI Flash片选 QSPI_CS
-  AF1 : TIM16_CH1N
-  AF2 : TIM4_CH1
-  AF3 : HRTIM_EEV8
-  AF4 : I2C1_SCL
-  AF5 : HDMI_CEC
-  AF6 : I2C4_SCL
-  AF7 : USART1_TX
-  AF8 : LPUART1_TX
-  AF9 : CAN2_TX
-  AF10: QUADSPI_BK1_NCS
-  AF11: DFSDM_DATIN5
-  AF12: FMC_SDNE1
-  AF13: DCMI_D5
-  AF14: UART5_TX
-  AF15: EVENTOUT
-
-[PB7]
-  当前板卡MicroPython名称：B7
-  AF1 : TIM17_CH1N
-  AF2 : TIM4_CH2
-  AF3 : HRTIM_EEV9
-  AF4 : I2C1_SDA
-  AF6 : I2C4_SDA
-  AF7 : USART1_RX
-  AF8 : LPUART1_RX
-  AF9 : CAN2_TXFD
-  AF11: DFSDM_CKIN5
-  AF12: FMC_NL
-  AF13: DCMI_VSYNC
-  AF15: EVENTOUT
-
-[PB8]
-  当前板卡MicroPython名称：B8
-  AF1 : TIM16_CH1
-  AF2 : TIM4_CH3
-  AF3 : DFSDM_CKIN7
-  AF4 : I2C1_SCL
-  AF6 : I2C4_SCL
-  AF7 : SDMMC1_CKIN
-  AF8 : UART4_RX
-  AF9 : CAN1_RX
-  AF10: SDMMC2_D4
-  AF11: ETH_MII_TXD3
-  AF12: SDMMC1_D4
-  AF13: DCMI_D6
-  AF14: LCD_B6
-  AF15: EVENTOUT
-
-[PB9]
-  当前板卡MicroPython名称：B9
-  AF1 : TIM17_CH1
-  AF2 : TIM4_CH4
-  AF3 : DFSDM_DATIN7
-  AF4 : I2C1_SDA
-  AF5 : SPI2_NSS/I2S2_WS
-  AF6 : I2C4_SDA
-  AF7 : SDMMC1_CDIR
-  AF8 : UART4_TX
-  AF9 : CAN1_TX
-  AF10: SDMMC2_D5
-  AF11: I2C4_SMBA
-  AF12: SDMMC1_D5
-  AF13: DCMI_D7
-  AF14: LCD_B7
-  AF15: EVENTOUT
-
-[PB10]
-  当前板卡MicroPython名称：B10
-  AF1 : TIM2_CH3
-  AF2 : HRTIM_SCOUT
-  AF3 : LPTIM2_IN1
-  AF4 : I2C2_SCL
-  AF5 : SPI2_SCK/I2S2_CK
-  AF6 : DFSDM_DATIN7
-  AF7 : USART3_TX
-  AF9 : QUADSPI_BK1_NCS
-  AF10: OTG_HS_ULPI_D3
-  AF11: ETH_MII_RX_ER
-  AF14: LCD_G4
-  AF15: EVENTOUT
-
-[PB11]
-  当前板卡MicroPython名称：B11
-  AF1 : TIM2_CH4
-  AF2 : HRTIM_SCIN
-  AF3 : LPTIM2_ETR
-  AF4 : I2C2_SDA
-  AF6 : DFSDM_CKIN7
-  AF7 : USART3_RX
-  AF10: OTG_HS_ULPI_D4
-  AF11: ETH_MII_TX_EN/ETH_RMII_TX_EN
-  AF14: LCD_G5
-  AF15: EVENTOUT
-
-[PB12]
-  当前板卡MicroPython名称：B12
-  AF1 : TIM1_BKIN
-  AF4 : I2C2_SMBA
-  AF5 : SPI2_NSS/I2S2_WS
-  AF6 : DFSDM_DATIN1
-  AF7 : USART3_CK
-  AF9 : CAN2_RX
-  AF10: OTG_HS_ULPI_D5
-  AF11: ETH_MII_TXD0/ETH_RMII_TXD0
-  AF12: OTG_HS_ID
-  AF13: TIM1_BKIN_COMP12
-  AF14: UART5_RX
-  AF15: EVENTOUT
-
-[PB13]
-  当前板卡MicroPython名称：B13
-  AF1 : TIM1_CH1N
-  AF3 : LPTIM2_OUT
-  AF5 : SPI2_SCK/I2S2_CK
-  AF6 : DFSDM_CKIN1
-  AF7 : USART3_CTS/USART3_NSS
-  AF9 : CAN2_TX
-  AF10: OTG_HS_ULPI_D6
-  AF11: ETH_MII_TXD1/ETH_RMII_TXD1
-  AF14: UART5_TX
-  AF15: EVENTOUT
-
-[PB14]
-  当前板卡MicroPython名称：B14
-  AF1 : TIM1_CH2N
-  AF2 : TIM12_CH1
-  AF3 : TIM8_CH2N
-  AF4 : USART1_TX
-  AF5 : SPI2_MISO/I2S2_SDI
-  AF6 : DFSDM_DATIN2
-  AF7 : USART3_RTS
-  AF8 : UART4_RTS
-  AF9 : SDMMC2_D0
-  AF12: OTG_HS_DM
-  AF15: EVENTOUT
-
-[PB15]
-  当前板卡MicroPython名称：B15
-  AF0 : RTC_REFIN
-  AF1 : TIM1_CH3N
-  AF2 : TIM12_CH2
-  AF3 : TIM8_CH3N
-  AF4 : USART1_RX
-  AF5 : SPI2_MOSI/I2S2_SDO
-  AF6 : DFSDM_CKIN2
-  AF8 : UART4_CTS
-  AF9 : SDMMC2_D1
-  AF12: OTG_HS_DP
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortC（本AF表共 18 条记录）
-####################################################################################################
-
-[PC0]
-  当前板卡MicroPython名称：C0
-  当前板卡/固件重要用途：
-    - smartcar ADC_Group推荐模拟输入之一
-  AF3 : DFSDM_CKIN0
-  AF6 : DFSDM_DATIN4
-  AF8 : SAI2_FS_B
-  AF10: OTG_HS_ULPI_STP
-  AF12: FMC_SDNWE
-  AF14: LCD_R5
-  AF15: EVENTOUT
-  ADC : ADC123_INP10
-
-[PC1]
-  当前板卡MicroPython名称：C1
-  当前板卡/固件重要用途：
-    - smartcar ADC_Group推荐模拟输入之一
-  AF0 : TRACED0
-  AF2 : SAI1_D1
-  AF3 : DFSDM_DATIN0
-  AF4 : DFSDM_CKIN4
-  AF5 : SPI2_MOSI/I2S2_SDO
-  AF6 : SAI1_SD_A
-  AF8 : SAI4_SD_A
-  AF9 : SDMMC2_CK
-  AF10: SAI4_D1
-  AF11: ETH_MDC
-  AF12: MDIOS_MDC
-  AF15: EVENTOUT
-  ADC : ADC123_INN10/ADC123_INP11
-
-[PC2]
-  当前板卡MicroPython名称：C2
-  当前板卡/固件重要用途：
-    - smartcar ADC_Group推荐模拟输入之一
-  AF3 : DFSDM_CKIN1
-  AF5 : SPI2_MISO/I2S2_SDI
-  AF6 : DFSDM_CKOUT
-  AF10: OTG_HS_ULPI_DIR
-  AF11: ETH_MII_TXD2
-  AF12: FMC_SDNE0
-  AF15: EVENTOUT
-  ADC : ADC123_INN11/ADC123_INP12
-
-[PC2_C]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  ADC : ADC3_INP0
-
-[PC3]
-  当前板卡MicroPython名称：C3
-  当前板卡/固件重要用途：
-    - smartcar ADC_Group推荐模拟输入之一
-  AF3 : DFSDM_DATIN1
-  AF5 : SPI2_MOSI/I2S2_SDO
-  AF10: OTG_HS_ULPI_NXT
-  AF11: ETH_MII_TX_CLK
-  AF12: FMC_SDCKE0
-  AF15: EVENTOUT
-  ADC : ADC12_INN12/ADC12_INP13
-
-[PC3_C]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  ADC : ADC3_INP1
-
-[PC4]
-  当前板卡MicroPython名称：C4
-  当前板卡/固件重要用途：
-    - smartcar ADC_Group推荐模拟输入之一
-  AF3 : DFSDM_CKIN2
-  AF5 : I2S1_MCK
-  AF9 : SPDIFRX_IN2
-  AF11: ETH_MII_RXD0/ETH_RMII_RXD0
-  AF12: FMC_SDNE0
-  AF15: EVENTOUT
-  ADC : ADC12_INP4
-
-[PC5]
-  当前板卡MicroPython名称：C5
-  当前板卡/固件重要用途：
-    - smartcar ADC_Group推荐模拟输入之一
-  AF2 : SAI1_D3
-  AF3 : DFSDM_DATIN2
-  AF9 : SPDIFRX_IN3
-  AF10: SAI4_D3
-  AF11: ETH_MII_RXD1/ETH_RMII_RXD1
-  AF12: FMC_SDCKE0
-  AF13: COMP_1_OUT
-  AF15: EVENTOUT
-  ADC : ADC12_INN4/ADC12_INP8
-
-[PC6]
-  当前板卡MicroPython名称：C6
-  当前板卡/固件重要用途：
-    - smartcar编码器推荐：TIM8_CH1（与PC7配对时占用TIM8）；也配置为UART6_TX候选
-  AF1 : HRTIM_CHA1
-  AF2 : TIM3_CH1
-  AF3 : TIM8_CH1
-  AF4 : DFSDM_CKIN3
-  AF5 : I2S2_MCK
-  AF7 : USART6_TX
-  AF8 : SDMMC1_D0DIR
-  AF9 : FMC_NWAIT
-  AF10: SDMMC2_D6
-  AF12: SDMMC1_D6
-  AF13: DCMI_D0
-  AF14: LCD_HSYNC
-  AF15: EVENTOUT
-
-[PC7]
-  当前板卡MicroPython名称：C7
-  当前板卡/固件重要用途：
-    - smartcar编码器推荐：TIM8_CH2（与PC6配对时占用TIM8）；也配置为UART6_RX候选
-  AF0 : TRGIO
-  AF1 : HRTIM_CHA2
-  AF2 : TIM3_CH2
-  AF3 : TIM8_CH2
-  AF4 : DFSDM_DATIN3
-  AF6 : I2S3_MCK
-  AF7 : USART6_RX
-  AF8 : SDMMC1_D123DIR
-  AF9 : FMC_NE1
-  AF10: SDMMC2_D7
-  AF11: SWPMI_TX
-  AF12: SDMMC1_D7
-  AF13: DCMI_D1
-  AF14: LCD_G6
-  AF15: EVENTOUT
-
-[PC8]
-  当前板卡MicroPython名称：C8, SDIO_D0
-  当前板卡/固件重要用途：
-    - SDMMC1 D0
-  AF0 : TRACED1
-  AF1 : HRTIM_CHB1
-  AF2 : TIM3_CH3
-  AF3 : TIM8_CH3
-  AF7 : USART6_CK
-  AF8 : UART5_RTS
-  AF9 : FMC_NE2/FMC_NCE
-  AF11: SWPMI_RX
-  AF12: SDMMC1_D0
-  AF13: DCMI_D2
-  AF15: EVENTOUT
-
-[PC9]
-  当前板卡MicroPython名称：C9, SDIO_D1
-  当前板卡/固件重要用途：
-    - SDMMC1 D1
-  AF0 : MCO2
-  AF2 : TIM3_CH4
-  AF3 : TIM8_CH4
-  AF4 : I2C3_SDA
-  AF5 : I2S_CKIN
-  AF8 : UART5_CTS
-  AF9 : QUADSPI_BK1_IO0
-  AF10: LCD_G3
-  AF11: SWPMI_SUSPEND
-  AF12: SDMMC1_D1
-  AF13: DCMI_D3
-  AF14: LCD_B2
-  AF15: EVENTOUT
-
-[PC10]
-  当前板卡MicroPython名称：C10, SDIO_D2
-  当前板卡/固件重要用途：
-    - SDMMC1 D2（V3.0 保留给 SD 卡；UART4 默认已改为 PD1/PD0）
-  AF2 : HRTIM_EEV1
-  AF3 : DFSDM_CKIN5
-  AF6 : SPI3_SCK/I2S3_CK
-  AF7 : USART3_TX
-  AF8 : UART4_TX
-  AF9 : QUADSPI_BK1_IO1
-  AF12: SDMMC1_D2
-  AF13: DCMI_D8
-  AF14: LCD_R2
-  AF15: EVENTOUT
-
-[PC11]
-  当前板卡MicroPython名称：C11, SDIO_D3
-  当前板卡/固件重要用途：
-    - SDMMC1 D3（V3.0 保留给 SD 卡；UART4 默认已改为 PD1/PD0）
-  AF2 : HRTIM_FLT2
-  AF3 : DFSDM_DATIN5
-  AF6 : SPI3_MISO/I2S3_SDI
-  AF7 : USART3_RX
-  AF8 : UART4_RX
-  AF9 : QUADSPI_BK2_NCS
-  AF12: SDMMC1_D3
-  AF13: DCMI_D4
-  AF15: EVENTOUT
-
-[PC12]
-  当前板卡MicroPython名称：C12, SDIO_CK
-  当前板卡/固件重要用途：
-    - SDMMC1 CK
-  AF0 : TRACED3
-  AF2 : HRTIM_EEV2
-  AF6 : SPI3_MOSI/I2S3_SDO
-  AF7 : USART3_CK
-  AF8 : UART5_TX
-  AF12: SDMMC1_CK
-  AF13: DCMI_D9
-  AF15: EVENTOUT
-
-[PC13]
-  当前板卡MicroPython名称：C13, KEY_1
-  当前板卡/固件重要用途：
-    - 板载K1按键 KEY_1
-  AF15: EVENTOUT
-
-[PC14]
-  当前板卡MicroPython名称：OSC32_IN
-  当前板卡/固件重要用途：
-    - 32.768kHz低速晶振 OSC32_IN
-  AF15: EVENTOUT
-
-[PC15]
-  当前板卡MicroPython名称：OSC32_OUT
-  当前板卡/固件重要用途：
-    - 32.768kHz低速晶振 OSC32_OUT
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortD（本AF表共 16 条记录）
-####################################################################################################
-
-[PD0]
-  当前板卡MicroPython名称：D0
-  AF3 : DFSDM_CKIN6
-  AF6 : SAI3_SCK_A
-  AF8 : UART4_RX
-  AF9 : CAN1_RX
-  AF12: FMC_D2/FMC_DA2
-  AF15: EVENTOUT
-
-[PD1]
-  当前板卡MicroPython名称：D1
-  AF3 : DFSDM_DATIN6
-  AF6 : SAI3_SD_A
-  AF8 : UART4_TX
-  AF9 : CAN1_TX
-  AF12: FMC_D3/FMC_DA3
-  AF15: EVENTOUT
-
-[PD2]
-  当前板卡MicroPython名称：D2, SDIO_CMD
-  当前板卡/固件重要用途：
-    - SDMMC1 CMD
-  AF0 : TRACED2
-  AF2 : TIM3_ETR
-  AF8 : UART5_RX
-  AF12: SDMMC1_CMD
-  AF13: DCMI_D11
-  AF15: EVENTOUT
-
-[PD3]
-  当前板卡MicroPython名称：D3
-  AF3 : DFSDM_CKOUT
-  AF5 : SPI2_SCK/I2S2_CK
-  AF7 : USART2_CTS/USART2_NSS
-  AF12: FMC_CLK
-  AF13: DCMI_D5
-  AF14: LCD_G7
-  AF15: EVENTOUT
-
-[PD4]
-  当前板卡MicroPython名称：D4, SD_SW
-  当前板卡/固件重要用途：
-    - SD卡检测 SD_SW
-  AF2 : HRTIM_FLT3
-  AF6 : SAI3_FS_A
-  AF7 : USART2_RTS
-  AF9 : CAN1_RXFD
-  AF12: FMC_NOE
-  AF15: EVENTOUT
-
-[PD5]
-  当前板卡MicroPython名称：D5
-  AF2 : HRTIM_EEV3
-  AF7 : USART2_TX
-  AF9 : CAN1_TXFD
-  AF12: FMC_NWE
-  AF15: EVENTOUT
-
-[PD6]
-  当前板卡MicroPython名称：D6
-  当前板卡/固件重要用途：
-    - 板载SPI Flash片选；SPI1_NSS
-  AF2 : SAI1_D1
-  AF3 : DFSDM_CKIN4
-  AF4 : DFSDM_DATIN1
-  AF5 : SPI3_MOSI/I2S3_SDO
-  AF6 : SAI1_SD_A
-  AF7 : USART2_RX
-  AF8 : SAI4_SD_A
-  AF9 : CAN2_RXFD
-  AF10: SAI4_D1
-  AF11: SDMMC2_CK
-  AF12: FMC_NWAIT
-  AF13: DCMI_D10
-  AF14: LCD_B2
-  AF15: EVENTOUT
-
-[PD7]
-  当前板卡MicroPython名称：D7
-  当前板卡/固件重要用途：
-    - 板载SPI Flash MOSI；SPI1_MOSI
-  AF3 : DFSDM_DATIN4
-  AF5 : SPI1_MOSI/I2S1_SDO
-  AF6 : DFSDM_CKIN1
-  AF7 : USART2_CK
-  AF9 : SPDIFRX_IN0
-  AF11: SDMMC2_CMD
-  AF12: FMC_NE1
-  AF15: EVENTOUT
-
-[PD8]
-  当前板卡MicroPython名称：D8
-  AF3 : DFSDM_CKIN3
-  AF6 : SAI3_SCK_B
-  AF7 : USART3_TX
-  AF9 : SPDIFRX_IN1
-  AF12: FMC_D13/FMC_DA13
-  AF15: EVENTOUT
-
-[PD9]
-  当前板卡MicroPython名称：D9
-  AF3 : DFSDM_DATIN3
-  AF6 : SAI3_SD_B
-  AF7 : USART3_RX
-  AF9 : CAN2_RXFD
-  AF12: FMC_D14/FMC_DA14
-  AF15: EVENTOUT
-
-[PD10]
-  当前板卡MicroPython名称：D10, OTG_FS_POWER
-  当前板卡/固件重要用途：
-    - USB OTG FS电源控制 OTG_FS_POWER
-  AF3 : DFSDM_CKOUT
-  AF6 : SAI3_FS_B
-  AF7 : USART3_CK
-  AF9 : CAN2_TXFD
-  AF12: FMC_D15/FMC_DA15
-  AF14: LCD_B3
-  AF15: EVENTOUT
-
-[PD11]
-  当前板卡MicroPython名称：D11, QSPI_D0
-  当前板卡/固件重要用途：
-    - 板载QSPI Flash IO0
-  AF3 : LPTIM2_IN2
-  AF4 : I2C4_SMBA
-  AF7 : USART3_CTS/USART3_NSS
-  AF9 : QUADSPI_BK1_IO0
-  AF10: SAI2_SD_A
-  AF12: FMC_A16
-  AF15: EVENTOUT
-
-[PD12]
-  当前板卡MicroPython名称：D12, QSPI_D1
-  当前板卡/固件重要用途：
-    - 板载QSPI Flash IO1
-  AF1 : LPTIM1_IN1
-  AF2 : TIM4_CH1
-  AF3 : LPTIM2_IN1
-  AF4 : I2C4_SCL
-  AF7 : USART3_RTS
-  AF9 : QUADSPI_BK1_IO1
-  AF10: SAI2_FS_A
-  AF12: FMC_A17
-  AF15: EVENTOUT
-
-[PD13]
-  当前板卡MicroPython名称：D13, QSPI_D3
-  当前板卡/固件重要用途：
-    - 板载QSPI Flash IO3
-  AF1 : LPTIM1_OUT
-  AF2 : TIM4_CH2
-  AF4 : I2C4_SDA
-  AF9 : QUADSPI_BK1_IO3
-  AF10: SAI2_SCK_A
-  AF12: FMC_A18
-  AF15: EVENTOUT
-
-[PD14]
-  当前板卡MicroPython名称：D14
-  AF2 : TIM4_CH3
-  AF6 : SAI3_MCLK_B
-  AF8 : UART8_CTS
-  AF12: FMC_D0/FMC_DA0
-  AF15: EVENTOUT
-
-[PD15]
-  当前板卡MicroPython名称：D15
-  AF2 : TIM4_CH4
-  AF6 : SAI3_MCLK_A
-  AF8 : UART8_RTS
-  AF12: FMC_D1/FMC_DA1
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortE（本AF表共 16 条记录）
-####################################################################################################
-
-[PE0]
-  当前板卡MicroPython名称：E0
-  AF1 : LPTIM1_ETR
-  AF2 : TIM4_ETR
-  AF3 : HRTIM_SCIN
-  AF4 : LPTIM2_ETR
-  AF8 : UART8_RX
-  AF9 : CAN1_RXFD
-  AF10: SAI2_MCK_A
-  AF12: FMC_NBL0
-  AF13: DCMI_D2
-  AF15: EVENTOUT
-
-[PE1]
-  当前板卡MicroPython名称：E1
-  AF1 : LPTIM1_IN2
-  AF3 : HRTIM_SCOUT
-  AF8 : UART8_TX
-  AF9 : CAN1_TXFD
-  AF12: FMC_NBL1
-  AF13: DCMI_D3
-  AF15: EVENTOUT
-
-[PE2]
-  当前板卡MicroPython名称：E2, QSPI_D2
-  当前板卡/固件重要用途：
-    - 板载QSPI Flash IO2
-  AF0 : TRACECLK
-  AF2 : SAI1_CK1
-  AF5 : SPI4_SCK
-  AF6 : SAI1_MCLK_A
-  AF8 : SAI4_MCLK_A
-  AF9 : QUADSPI_BK1_IO2
-  AF10: SAI4_CK1
-  AF11: ETH_MII_TXD3
-  AF12: FMC_A23
-  AF15: EVENTOUT
-
-[PE3]
-  当前板卡MicroPython名称：E3, LED_BLUE
-  当前板卡/固件重要用途：
-    - 板载蓝色LED LED_BLUE
-  AF0 : TRACED0
-  AF4 : TIM15_BKIN
-  AF6 : SAI1_SD_B
-  AF8 : SAI4_SD_B
-  AF12: FMC_A19
-  AF15: EVENTOUT
-
-[PE4]
-  当前板卡MicroPython名称：E4
-  AF0 : TRACED1
-  AF2 : SAI1_D2
-  AF3 : DFSDM_DATIN3
-  AF4 : TIM15_CH1N
-  AF5 : SPI4_NSS
-  AF6 : SAI1_FS_A
-  AF8 : SAI4_FS_A
-  AF10: SAI4_D2
-  AF12: FMC_A20
-  AF13: DCMI_D4
-  AF14: LCD_B0
-  AF15: EVENTOUT
-
-[PE5]
-  当前板卡MicroPython名称：E5
-  AF0 : TRACED2
-  AF2 : SAI1_CK2
-  AF3 : DFSDM_CKIN3
-  AF4 : TIM15_CH1
-  AF5 : SPI4_MISO
-  AF6 : SAI1_SCK_A
-  AF8 : SAI4_SCK_A
-  AF10: SAI4_CK2
-  AF12: FMC_A21
-  AF13: DCMI_D6
-  AF14: LCD_G0
-  AF15: EVENTOUT
-
-[PE6]
-  当前板卡MicroPython名称：E6
-  AF0 : TRACED3
-  AF1 : TIM1_BKIN2
-  AF2 : SAI1_D1
-  AF4 : TIM15_CH2
-  AF5 : SPI4_MOSI
-  AF6 : SAI1_SD_A
-  AF8 : SAI4_SD_A
-  AF9 : SAI4_D1
-  AF10: SAI2_MCK_B
-  AF11: TIM1_BKIN2_COMP12
-  AF12: FMC_A22
-  AF13: DCMI_D7
-  AF14: LCD_G1
-  AF15: EVENTOUT
-
-[PE7]
-  当前板卡MicroPython名称：E7
-  AF1 : TIM1_ETR
-  AF3 : DFSDM_DATIN2
-  AF7 : UART7_RX
-  AF10: QUADSPI_BK2_IO0
-  AF12: FMC_D4/FMC_DA4
-  AF15: EVENTOUT
-
-[PE8]
-  当前板卡MicroPython名称：E8
-  AF1 : TIM1_CH1N
-  AF3 : DFSDM_CKIN2
-  AF7 : UART7_TX
-  AF10: QUADSPI_BK2_IO1
-  AF12: FMC_D5/FMC_DA5
-  AF13: COMP_2_OUT
-  AF15: EVENTOUT
-
-[PE9]
-  当前板卡MicroPython名称：E9
-  当前板卡/固件重要用途：
-    - smartcar编码器推荐：TIM1_CH1（与PE11配对时占用TIM1）
-  AF1 : TIM1_CH1
-  AF3 : DFSDM_CKOUT
-  AF7 : UART7_RTS
-  AF10: QUADSPI_BK2_IO2
-  AF12: FMC_D6/FMC_DA6
-  AF15: EVENTOUT
-
-[PE10]
-  当前板卡MicroPython名称：E10
-  AF1 : TIM1_CH2N
-  AF3 : DFSDM_DATIN4
-  AF7 : UART7_CTS
-  AF10: QUADSPI_BK2_IO3
-  AF12: FMC_D7/FMC_DA7
-  AF15: EVENTOUT
-
-[PE11]
-  当前板卡MicroPython名称：E11
-  当前板卡/固件重要用途：
-    - smartcar编码器推荐：TIM1_CH2（与PE9配对时占用TIM1）；V3.0 的 SPI4_NSS 已改为 PE4
-  AF1 : TIM1_CH2
-  AF3 : DFSDM_CKIN4
-  AF5 : SPI4_NSS
-  AF10: SAI2_SD_B
-  AF12: FMC_D8/FMC_DA8
-  AF14: LCD_G3
-  AF15: EVENTOUT
-
-[PE12]
-  当前板卡MicroPython名称：E12
-  AF1 : TIM1_CH3N
-  AF3 : DFSDM_DATIN5
-  AF5 : SPI4_SCK
-  AF10: SAI2_SCK_B
-  AF12: FMC_D9/FMC_DA9
-  AF13: COMP_1_OUT
-  AF14: LCD_B4
-  AF15: EVENTOUT
-
-[PE13]
-  当前板卡MicroPython名称：E13
-  AF1 : TIM1_CH3
-  AF3 : DFSDM_CKIN5
-  AF5 : SPI4_MISO
-  AF10: SAI2_FS_B
-  AF12: FMC_D10/FMC_DA10
-  AF13: COMP_2_OUT
-  AF14: LCD_DE
-  AF15: EVENTOUT
-
-[PE14]
-  当前板卡MicroPython名称：E14
-  AF1 : TIM1_CH4
-  AF5 : SPI4_MOSI
-  AF10: SAI2_MCK_B
-  AF12: FMC_D11/FMC_DA11
-  AF14: LCD_CLK
-  AF15: EVENTOUT
-
-[PE15]
-  当前板卡MicroPython名称：E15
-  AF1 : TIM1_BKIN
-  AF5 : HDMI__TIM1_BKIN
-  AF12: FMC_D12/FMC_DA12
-  AF13: TIM1_BKIN_COMP12
-  AF14: LCD_R7
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortF（本AF表共 16 条记录）
-####################################################################################################
-
-[PF0]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF4 : I2C2_SDA
-  AF12: FMC_A0
-  AF15: EVENTOUT
-
-[PF1]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF4 : I2C2_SCL
-  AF12: FMC_A1
-  AF15: EVENTOUT
-
-[PF2]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF4 : I2C2_SMBA
-  AF12: FMC_A2
-  AF15: EVENTOUT
-
-[PF3]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF12: FMC_A3
-  AF15: EVENTOUT
-  ADC : ADC3_INP5
-
-[PF4]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF12: FMC_A4
-  AF15: EVENTOUT
-  ADC : ADC3_INN5/ADC3_INP9
-
-[PF5]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF12: FMC_A5
-  AF15: EVENTOUT
-  ADC : ADC3_INP4
-
-[PF6]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM16_CH1
-  AF5 : SPI5_NSS
-  AF6 : SAI1_SD_B
-  AF7 : UART7_RX
-  AF8 : SAI4_SD_B
-  AF9 : QUADSPI_BK1_IO3
-  AF15: EVENTOUT
-  ADC : ADC3_INN4/ADC3_INP8
-
-[PF7]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM17_CH1
-  AF5 : SPI5_SCK
-  AF6 : SAI1_MCLK_B
-  AF7 : UART7_TX
-  AF8 : SAI4_MCLK_B
-  AF9 : QUADSPI_BK1_IO2
-  AF15: EVENTOUT
-  ADC : ADC3_INP3
-
-[PF8]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM16_CH1N
-  AF5 : SPI5_MISO
-  AF6 : SAI1_SCK_B
-  AF7 : UART7_RTS
-  AF8 : SAI4_SCK_B
-  AF9 : TIM13_CH1
-  AF10: QUADSPI_BK1_IO0
-  AF15: EVENTOUT
-  ADC : ADC3_INN3/ADC3_INP7
-
-[PF9]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM17_CH1N
-  AF5 : SPI5_MOSI
-  AF6 : SAI1_FS_B
-  AF7 : UART7_CTS
-  AF8 : SAI4_FS_B
-  AF9 : TIM14_CH1
-  AF10: QUADSPI_BK1_IO1
-  AF15: EVENTOUT
-  ADC : ADC3_INP2
-
-[PF10]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM16_BKIN
-  AF2 : SAI1_D3
-  AF9 : QUADSPI_CLK
-  AF10: SAI4_D3
-  AF13: DCMI_D11
-  AF14: LCD_DE
-  AF15: EVENTOUT
-  ADC : ADC3_INN2/ADC3_INP6
-
-[PF11]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF5 : SPI5_MOSI
-  AF10: SAI2_SD_B
-  AF12: FMC_SDNRAS
-  AF13: DCMI_D12
-  AF15: EVENTOUT
-  ADC : ADC1_INP2
-
-[PF12]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF12: FMC_A6
-  AF15: EVENTOUT
-  ADC : ADC1_INN2/ADC1_INP6
-
-[PF13]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : DFSDM_DATIN6
-  AF4 : I2C4_SMBA
-  AF12: FMC_A7
-  AF15: EVENTOUT
-  ADC : ADC2_INP2
-
-[PF14]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : DFSDM_CKIN6
-  AF4 : I2C4_SCL
-  AF12: FMC_A8
-  AF15: EVENTOUT
-  ADC : ADC2_INN2/ADC2_INP6
-
-[PF15]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF4 : I2C4_SDA
-  AF12: FMC_A9
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortG（本AF表共 16 条记录）
-####################################################################################################
-
-[PG0]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF12: FMC_A10
-  AF15: EVENTOUT
-
-[PG1]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF12: FMC_A11
-  AF15: EVENTOUT
-
-[PG2]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_BKIN
-  AF11: TIM8_BKIN_COMP12
-  AF12: FMC_A12
-  AF15: EVENTOUT
-
-[PG3]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_BKIN2
-  AF11: TIM8_BKIN2_COMP12
-  AF12: FMC_A13
-  AF15: EVENTOUT
-
-[PG4]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_BKIN2
-  AF11: TIM1_BKIN2_COMP12
-  AF12: FMC_A14/FMC_BA0
-  AF15: EVENTOUT
-
-[PG5]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_ETR
-  AF12: FMC_A15/FMC_BA1
-  AF15: EVENTOUT
-
-[PG6]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM17_BKIN
-  AF2 : HRTIM_CHE1
-  AF10: QUADSPI_BK1_NCS
-  AF12: FMC_NE3
-  AF13: DCMI_D12
-  AF14: LCD_R7
-  AF15: EVENTOUT
-
-[PG7]
-  当前板卡MicroPython名称：OTG_FS_OVER_CURRENT
-  当前板卡/固件重要用途：
-    - USB OTG FS过流检测 OTG_FS_OVER_CURRENT
-  AF2 : HRTIM_CHE2
-  AF6 : SAI1_MCLK_A
-  AF7 : USART6_CK
-  AF12: FMC_INT
-  AF13: DCMI_D13
-  AF14: LCD_CLK
-  AF15: EVENTOUT
-
-[PG8]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_ETR
-  AF5 : SPI6_NSS
-  AF7 : USART6_RTS
-  AF8 : SPDIFRX_IN2
-  AF11: ETH_PPS_OUT
-  AF12: FMC_SDCLK
-  AF14: LCD_G7
-  AF15: EVENTOUT
-
-[PG9]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF5 : SPI1_MISO/I2S1_SDI
-  AF7 : USART6_RX
-  AF8 : SPDIFRX_IN3
-  AF9 : QUADSPI_BK2_IO2
-  AF10: SAI2_FS_B
-  AF12: FMC_NE2/FMC_NCE
-  AF13: DCMI_VSYNC
-  AF15: EVENTOUT
-
-[PG10]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : HRTIM_FLT5
-  AF5 : SPI1_NSS/I2S1_WS
-  AF9 : LCD_G3
-  AF10: SAI2_SD_B
-  AF12: FMC_NE3
-  AF13: DCMI_D2
-  AF14: LCD_B2
-  AF15: EVENTOUT
-
-[PG11]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : HRTIM_EEV4
-  AF5 : SPI1_SCK/I2S1_CK
-  AF8 : SPDIFRX_IN0
-  AF10: SDMMC2_D2
-  AF11: ETH_MII_TX_EN/ETH_RMII_TX_EN
-  AF13: DCMI_D3
-  AF14: LCD_B3
-  AF15: EVENTOUT
-
-[PG12]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : LPTIM1_IN1
-  AF2 : HRTIM_EEV5
-  AF5 : SPI6_MISO
-  AF7 : USART6_RTS
-  AF8 : SPDIFRX_IN1
-  AF9 : LCD_B4
-  AF11: ETH_MII_TXD1/ETH_RMII_TXD1
-  AF12: FMC_NE4
-  AF14: LCD_B1
-  AF15: EVENTOUT
-
-[PG13]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF0 : TRACED0
-  AF1 : LPTIM1_OUT
-  AF2 : HRTIM_EEV10
-  AF5 : SPI6_SCK
-  AF7 : USART6_CTS/USART6_NSS
-  AF11: ETH_MII_TXD0/ETH_RMII_TXD0
-  AF12: FMC_A24
-  AF14: LCD_R0
-  AF15: EVENTOUT
-
-[PG14]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF0 : TRACED1
-  AF1 : LPTIM1_ETR
-  AF5 : SPI6_MOSI
-  AF7 : USART6_TX
-  AF9 : QUADSPI_BK2_IO3
-  AF11: ETH_MII_TXD1/ETH_RMII_TXD1
-  AF12: FMC_A25
-  AF14: LCD_B0
-  AF15: EVENTOUT
-
-[PG15]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF7 : USART6_CTS/USART6_NSS
-  AF12: FMC_SDNCAS
-  AF13: DCMI_D13
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortH（本AF表共 16 条记录）
-####################################################################################################
-
-[PH0]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF15: EVENTOUT
-
-[PH1]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF15: EVENTOUT
-
-[PH2]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : LPTIM1_IN2
-  AF9 : QUADSPI_BK2_IO0
-  AF10: SAI2_SCK_B
-  AF11: ETH_MII_CRS
-  AF12: FMC_SDCKE0
-  AF14: LCD_R0
-  AF15: EVENTOUT
-  ADC : ADC3_INP13
-
-[PH3]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF9 : QUADSPI_BK2_IO1
-  AF10: SAI2_MCK_B
-  AF11: ETH_MII_COL
-  AF12: FMC_SDNE0
-  AF14: LCD_R1
-  AF15: EVENTOUT
-  ADC : ADC3_INN13/ADC3_INP14
-
-[PH4]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF4 : I2C2_SCL
-  AF9 : LCD_G5
-  AF10: OTG_HS_ULPI_NXT
-  AF14: LCD_G4
-  AF15: EVENTOUT
-  ADC : ADC3_INN14/ADC3_INP15
-
-[PH5]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF4 : I2C2_SDA
-  AF5 : SPI5_NSS
-  AF12: FMC_SDNWE
-  AF15: EVENTOUT
-  ADC : ADC3_INN15/ADC3_INP16
-
-[PH6]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : TIM12_CH1
-  AF4 : I2C2_SMBA
-  AF5 : SPI5_SCK
-  AF11: ETH_MII_RXD2
-  AF12: FMC_SDNE1
-  AF13: DCMI_D8
-  AF15: EVENTOUT
-
-[PH7]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF4 : I2C3_SCL
-  AF5 : SPI5_MISO
-  AF11: ETH_MII_RXD3
-  AF12: FMC_SDCKE1
-  AF13: DCMI_D9
-  AF15: EVENTOUT
-
-[PH8]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : TIM5_ETR
-  AF4 : I2C3_SDA
-  AF12: FMC_D16
-  AF13: DCMI_HSYNC
-  AF14: LCD_R2
-  AF15: EVENTOUT
-
-[PH9]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : TIM12_CH2
-  AF4 : I2C3_SMBA
-  AF12: FMC_D17
-  AF13: DCMI_D0
-  AF14: LCD_R3
-  AF15: EVENTOUT
-
-[PH10]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : TIM5_CH1
-  AF4 : I2C4_SMBA
-  AF12: FMC_D18
-  AF13: DCMI_D1
-  AF14: LCD_R4
-  AF15: EVENTOUT
-
-[PH11]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : TIM5_CH2
-  AF4 : I2C4_SCL
-  AF12: FMC_D19
-  AF13: DCMI_D2
-  AF14: LCD_R5
-  AF15: EVENTOUT
-
-[PH12]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : TIM5_CH3
-  AF4 : I2C4_SDA
-  AF12: FMC_D20
-  AF13: DCMI_D3
-  AF14: LCD_R6
-  AF15: EVENTOUT
-
-[PH13]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_CH1N
-  AF8 : UART4_TX
-  AF9 : CAN1_TX
-  AF12: FMC_D21
-  AF14: LCD_G2
-  AF15: EVENTOUT
-
-[PH14]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_CH2N
-  AF8 : UART4_RX
-  AF9 : CAN1_RX
-  AF12: FMC_D22
-  AF13: DCMI_D4
-  AF14: LCD_G3
-  AF15: EVENTOUT
-
-[PH15]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_CH3N
-  AF9 : CAN1_TXFD
-  AF12: FMC_D23
-  AF13: DCMI_D11
-  AF14: LCD_G4
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortI（本AF表共 16 条记录）
-####################################################################################################
-
-[PI0]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF2 : TIM5_CH4
-  AF5 : SPI2_NSS/I2S2_WS
-  AF9 : CAN1_RXFD
-  AF12: FMC_D24
-  AF13: DCMI_D13
-  AF14: LCD_G5
-  AF15: EVENTOUT
-
-[PI1]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_BKIN2
-  AF5 : SPI2_SCK/I2S2_CK
-  AF11: TIM8_BKIN2_COMP12
-  AF12: FMC_D25
-  AF13: DCMI_D8
-  AF14: LCD_G6
-  AF15: EVENTOUT
-
-[PI2]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_CH4
-  AF5 : SPI2_MISO/I2S2_SDI
-  AF12: FMC_D26
-  AF13: DCMI_D9
-  AF14: LCD_G7
-  AF15: EVENTOUT
-
-[PI3]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_ETR
-  AF5 : SPI2_MOSI/I2S2_SDO
-  AF12: FMC_D27
-  AF13: DCMI_D10
-  AF15: EVENTOUT
-
-[PI4]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_BKIN
-  AF10: SAI2_MCK_A
-  AF11: TIM8_BKIN_COMP12
-  AF12: FMC_NBL2
-  AF13: DCMI_D5
-  AF14: LCD_B4
-  AF15: EVENTOUT
-
-[PI5]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_CH1
-  AF10: SAI2_SCK_A
-  AF12: FMC_NBL3
-  AF13: DCMI_VSYNC
-  AF14: LCD_B5
-  AF15: EVENTOUT
-
-[PI6]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_CH2
-  AF10: SAI2_SD_A
-  AF12: FMC_D28
-  AF13: DCMI_D6
-  AF14: LCD_B6
-  AF15: EVENTOUT
-
-[PI7]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_CH3
-  AF10: SAI2_FS_A
-  AF12: FMC_D29
-  AF13: DCMI_D7
-  AF14: LCD_B7
-  AF15: EVENTOUT
-
-[PI8]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF15: EVENTOUT
-
-[PI9]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF8 : UART4_RX
-  AF9 : CAN1_RX
-  AF12: FMC_D30
-  AF14: LCD_VSYNC
-  AF15: EVENTOUT
-
-[PI10]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF9 : CAN1_RXFD
-  AF11: ETH_MII_RX_ER
-  AF12: FMC_D31
-  AF14: LCD_HSYNC
-  AF15: EVENTOUT
-
-[PI11]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF9 : LCD_G6
-  AF10: OTG_HS_ULPI_DIR
-  AF15: EVENTOUT
-
-[PI12]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF11: ETH_TX_ER
-  AF14: LCD_HSYNC
-  AF15: EVENTOUT
-
-[PI13]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_VSYNC
-  AF15: EVENTOUT
-
-[PI14]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_CLK
-  AF15: EVENTOUT
-
-[PI15]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF9 : LCD_G2
-  AF14: LCD_R0
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortJ（本AF表共 16 条记录）
-####################################################################################################
-
-[PJ0]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF9 : LCD_R7
-  AF14: LCD_R1
-  AF15: EVENTOUT
-
-[PJ1]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_R2
-  AF15: EVENTOUT
-
-[PJ2]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_R3
-  AF15: EVENTOUT
-
-[PJ3]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_R4
-  AF15: EVENTOUT
-
-[PJ4]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_R5
-  AF15: EVENTOUT
-
-[PJ5]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_R6
-  AF15: EVENTOUT
-
-[PJ6]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF3 : TIM8_CH2
-  AF14: LCD_R7
-  AF15: EVENTOUT
-
-[PJ7]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF0 : TRGIN
-  AF3 : TIM8_CH2N
-  AF14: LCD_G0
-  AF15: EVENTOUT
-
-[PJ8]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_CH3N
-  AF3 : TIM8_CH1
-  AF8 : UART8_TX
-  AF14: LCD_G1
-  AF15: EVENTOUT
-
-[PJ9]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_CH3
-  AF3 : TIM8_CH1N
-  AF8 : UART8_RX
-  AF14: LCD_G2
-  AF15: EVENTOUT
-
-[PJ10]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_CH2N
-  AF3 : TIM8_CH2
-  AF5 : SPI5_MOSI
-  AF14: LCD_G3
-  AF15: EVENTOUT
-
-[PJ11]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_CH2
-  AF3 : TIM8_CH2N
-  AF5 : SPI5_MISO
-  AF14: LCD_G4
-  AF15: EVENTOUT
-
-[PJ12]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF0 : TRGOUT
-  AF9 : LCD_G3
-  AF14: LCD_B0
-  AF15: EVENTOUT
-
-[PJ13]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF9 : LCD_B4
-  AF14: LCD_B1
-  AF15: EVENTOUT
-
-[PJ14]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_B2
-  AF15: EVENTOUT
-
-[PJ15]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_B3
-  AF15: EVENTOUT
-
-####################################################################################################
-# PortK（本AF表共 8 条记录）
-####################################################################################################
-
-[PK0]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_CH1N
-  AF3 : TIM8_CH3
-  AF5 : SPI5_SCK
-  AF14: LCD_G5
-  AF15: EVENTOUT
-
-[PK1]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_CH1
-  AF3 : TIM8_CH3N
-  AF5 : SPI5_NSS
-  AF14: LCD_G6
-  AF15: EVENTOUT
-
-[PK2]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF1 : TIM1_BKIN
-  AF3 : TIM8_BKIN
-  AF10: TIM8_BKIN_COMP12
-  AF11: TIM1_BKIN_COMP12
-  AF14: LCD_G7
-  AF15: EVENTOUT
-
-[PK3]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_B4
-  AF15: EVENTOUT
-
-[PK4]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_B5
-  AF15: EVENTOUT
-
-[PK5]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_B6
-  AF15: EVENTOUT
-
-[PK6]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_B7
-  AF15: EVENTOUT
-
-[PK7]
-  当前板卡MicroPython名称：未在 WEACTSTUDIO_MINI_STM32H743/pins.csv 中定义
-  AF14: LCD_DE
-  AF15: EVENTOUT
-
-====================================================================================================
-四、实际使用时的检查顺序
-====================================================================================================
-1. 先确认引脚在 STM32H743VIT6 对应封装中物理存在，并且核心板已经引出。
-2. 再确认引脚没有被 USB、SWD、Flash、QSPI、SD卡、LED、按键等板载功能占用。
-3. 在本表中查找所需外设信号及其 AF 编号。
-4. 检查同一个外设的其他信号是否能组成一套合法引脚组合，例如编码器必须使用同一TIM的CH1与CH2。
-5. 检查定时器、DMA、EXTI、ADC实例等内部资源是否已被其他模块占用。
-6. 修改固件或 Python 程序后先做小范围硬件测试，再连接电机驱动等大功率设备。
-
-文件结束。
-
-
+STM32H743VIT6 / WEACTSTUDIO_MINI_STM32H743 引脚复用功能汇总
+当前版本：firmware-V11.0（2026-09-20，源码版，未编译/未上板验证）
+
+【V11固定分配摘要】
+编码器：PA0/PA1->TIM2；PA6/PA7->TIM3；PC6/PC7->TIM8；PE9/PE11->TIM1。
+ticker：0/1/2/3 -> TIM12/TIM13/TIM14/TIM6；TIM7空闲。
+电机：PD14/PD15->TIM4；PE5/PE6->TIM15；PB8/PD3->TIM16；PB9/PD5->TIM17。
+UART2：PA2/PA3。UART6：PC6/PC7，与ENCODER2/TIM8共享且双向禁止重复初始化。
+
+TIM6/TIM7无外部通道，不能做普通PWM或硬件编码器。STM32H743没有TIM9/TIM10/TIM11。
+PE5/PE6与SPI4 MISO/MOSI冲突。PC6/PC7的TIM8编码器与UART6只能二选一。
+一个物理引脚同一时刻只能选择一种复用功能；下方AF列表不是“可同时启用”的清单。
+
+【所有板级导出引脚及AF】
+
+A0 (PA0)
+  当前重要用途：ENCODER0 A / TIM2_CH1
+  硬件AF：TIM2_CH1, TIM2_ETR, TIM5_CH1, TIM8_ETR, TIM15_BKIN, USART2_CTS, USART2_NSS, UART4_TX, SDMMC2_CMD, SAI2_SD_B, ETH_MII_CRS, EVENTOUT
+A1 (PA1)
+  当前重要用途：ENCODER0 B / TIM2_CH2
+  硬件AF：TIM2_CH2, TIM5_CH2, LPTIM3_OUT, TIM15_CH1N, USART2_RTS, UART4_RX, QUADSPI_BK1_IO3, SAI2_MCK_B, ETH_MII_RX_CLK, ETH_RMII_REF_CLK, LCD_R2, EVENTOUT
+A2 (PA2)
+  当前重要用途：UART2_TX（已从MOTOR1释放）
+  硬件AF：TIM2_CH3, TIM5_CH3, LPTIM4_OUT, TIM15_CH1, USART2_TX, SAI2_SCK_B, ETH_MDIO, MDIOS_MDIO, LCD_R1, EVENTOUT
+A3 (PA3)
+  当前重要用途：UART2_RX（已从MOTOR1释放）
+  硬件AF：TIM2_CH4, TIM5_CH4, LPTIM5_OUT, TIM15_CH2, USART2_RX, LCD_B2, OTG_HS_ULPI_D0, ETH_MII_COL, LCD_B5, EVENTOUT
+A4 (PA4)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM5_ETR, SPI1_NSS, I2S1_WS, SPI3_NSS, I2S3_WS, USART2_CK, SPI6_NSS, OTG_HS_SOF, DCMI_HSYNC, LCD_VSYNC, EVENTOUT
+A5 (PA5)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM2_CH1, TIM2_ETR, TIM8_CH1N, SPI1_SCK, I2S1_CK, SPI6_SCK, OTG_HS_ULPI_CK, LCD_R4, EVENTOUT
+A6 (PA6)
+  当前重要用途：ENCODER1 A / TIM3_CH1
+  硬件AF：TIM1_BKIN, TIM3_CH1, TIM8_BKIN, SPI1_MISO, I2S1_SDI, SPI6_MISO, TIM13_CH1, TIM8_BKIN_COMP12, MDIOS_MDC, TIM1_BKIN_COMP12, DCMI_PIXCLK, LCD_G2, EVENTOUT
+A7 (PA7)
+  当前重要用途：ENCODER1 B / TIM3_CH2
+  硬件AF：TIM1_CH1N, TIM3_CH2, TIM8_CH1N, SPI1_MOSI, I2S1_SDO, SPI6_MOSI, TIM14_CH1, ETH_MII_RX_DV, ETH_RMII_CRS_DV, FMC_SDNWE, EVENTOUT
+A8 (PA8)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：MCO1, TIM1_CH1, HRTIM_CHB2, TIM8_BKIN2, I2C3_SCL, USART1_CK, OTG_FS_SOF, UART7_RX, TIM8_BKIN2_COMP12, LCD_B3, LCD_R6, EVENTOUT
+A9 (PA9)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH2, HRTIM_CHC1, LPUART1_TX, I2C3_SMBA, SPI2_SCK, I2S2_CK, USART1_TX, CAN1_RXFD, ETH_TX_ER, DCMI_D0, LCD_R5, EVENTOUT
+A10 (PA10)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH3, HRTIM_CHC2, LPUART1_RX, USART1_RX, CAN1_TXFD, OTG_FS_ID, MDIOS_MDIO, LCD_B4, DCMI_D1, LCD_B1, EVENTOUT
+A11 (PA11)
+  当前重要用途：USB DM保留
+  硬件AF：TIM1_CH4, HRTIM_CHD1, LPUART1_CTS, SPI2_NSS, I2S2_WS, UART4_RX, USART1_CTS, USART1_NSS, CAN1_RX, OTG_FS_DM, LCD_R4, EVENTOUT
+A12 (PA12)
+  当前重要用途：USB DP保留
+  硬件AF：TIM1_ETR, HRTIM_CHD2, LPUART1_RTS, SPI2_SCK, I2S2_CK, UART4_TX, USART1_RTS, SAI2_FS_B, CAN1_TX, OTG_FS_DP, LCD_R5, EVENTOUT
+A15 (PA15)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：JTDI, TIM2_CH1, TIM2_ETR, HRTIM_FLT1, HDMI_CEC, SPI1_NSS, I2S1_WS, SPI3_NSS, I2S3_WS, SPI6_NSS, UART4_RTS, UART7_TX, EVENTOUT
+B0 (PB0)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH2N, TIM3_CH3, TIM8_CH2N, DFSDM_CKOUT, UART4_CTS, LCD_R3, OTG_HS_ULPI_D1, ETH_MII_RXD2, LCD_G1, EVENTOUT
+B1 (PB1)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH3N, TIM3_CH4, TIM8_CH3N, DFSDM_DATIN1, LCD_R6, OTG_HS_ULPI_D2, ETH_MII_RXD3, LCD_G0, EVENTOUT
+B2 (PB2)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：SAI1_D1, DFSDM_CKIN1, SAI1_SD_A, SPI3_MOSI, I2S3_SDO, SAI4_SD_A, QUADSPI_CLK, SAI4_D1, ETH_TX_ER, EVENTOUT
+B3 (PB3)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：JTDO, TRACESWO, TIM2_CH2, HRTIM_FLT4, SPI1_SCK, I2S1_CK, SPI3_SCK, I2S3_CK, SPI6_SCK, SDMMC2_D2, UART7_RX, EVENTOUT
+B4 (PB4)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：NJTRST, TIM16_BKIN, TIM3_CH1, HRTIM_EEV6, SPI1_MISO, I2S1_SDI, SPI3_MISO, I2S3_SDI, SPI2_NSS, I2S2_WS, SPI6_MISO, SDMMC2_D3, UART7_TX, EVENTOUT
+B5 (PB5)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM17_BKIN, TIM3_CH2, HRTIM_EEV7, I2C1_SMBA, SPI1_MOSI, I2S1_SDO, I2C4_SMBA, SPI3_MOSI, I2S3_SDO, SPI6_MOSI, CAN2_RX, OTG_HS_ULPI_D7, ETH_PPS_OUT, FMC_SDCKE1, DCMI_D10, UART5_RX, EVENTOUT
+B6 (PB6)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM16_CH1N, TIM4_CH1, HRTIM_EEV8, I2C1_SCL, HDMI_CEC, I2C4_SCL, USART1_TX, LPUART1_TX, CAN2_TX, QUADSPI_BK1_NCS, DFSDM_DATIN5, FMC_SDNE1, DCMI_D5, UART5_TX, EVENTOUT
+B7 (PB7)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM17_CH1N, TIM4_CH2, HRTIM_EEV9, I2C1_SDA, I2C4_SDA, USART1_RX, LPUART1_RX, CAN2_TXFD, DFSDM_CKIN5, FMC_NL, DCMI_VSYNC, EVENTOUT
+B8 (PB8)
+  当前重要用途：MOTOR2 PWM / TIM16_CH1；与I2C1冲突
+  硬件AF：TIM16_CH1, TIM4_CH3, DFSDM_CKIN7, I2C1_SCL, I2C4_SCL, SDMMC1_CKIN, UART4_RX, CAN1_RX, SDMMC2_D4, ETH_MII_TXD3, SDMMC1_D4, DCMI_D6, LCD_B6, EVENTOUT
+B9 (PB9)
+  当前重要用途：MOTOR3 PWM / TIM17_CH1；与I2C1冲突
+  硬件AF：TIM17_CH1, TIM4_CH4, DFSDM_DATIN7, I2C1_SDA, SPI2_NSS, I2S2_WS, I2C4_SDA, SDMMC1_CDIR, UART4_TX, CAN1_TX, SDMMC2_D5, I2C4_SMBA, SDMMC1_D5, DCMI_D7, LCD_B7, EVENTOUT
+B10 (PB10)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM2_CH3, HRTIM_SCOUT, LPTIM2_IN1, I2C2_SCL, SPI2_SCK, I2S2_CK, DFSDM_DATIN7, USART3_TX, QUADSPI_BK1_NCS, OTG_HS_ULPI_D3, ETH_MII_RX_ER, LCD_G4, EVENTOUT
+B11 (PB11)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM2_CH4, HRTIM_SCIN, LPTIM2_ETR, I2C2_SDA, DFSDM_CKIN7, USART3_RX, OTG_HS_ULPI_D4, ETH_MII_TX_EN, ETH_RMII_TX_EN, LCD_G5, EVENTOUT
+B12 (PB12)
+  当前重要用途：IMU660 CS
+  硬件AF：TIM1_BKIN, I2C2_SMBA, SPI2_NSS, I2S2_WS, DFSDM_DATIN1, USART3_CK, CAN2_RX, OTG_HS_ULPI_D5, ETH_MII_TXD0, ETH_RMII_TXD0, OTG_HS_ID, TIM1_BKIN_COMP12, UART5_RX, EVENTOUT
+B13 (PB13)
+  当前重要用途：IMU SPI2_SCK
+  硬件AF：TIM1_CH1N, LPTIM2_OUT, SPI2_SCK, I2S2_CK, DFSDM_CKIN1, USART3_CTS, USART3_NSS, CAN2_TX, OTG_HS_ULPI_D6, ETH_MII_TXD1, ETH_RMII_TXD1, UART5_TX, EVENTOUT
+B14 (PB14)
+  当前重要用途：IMU SPI2_MISO
+  硬件AF：TIM1_CH2N, TIM12_CH1, TIM8_CH2N, USART1_TX, SPI2_MISO, I2S2_SDI, DFSDM_DATIN2, USART3_RTS, UART4_RTS, SDMMC2_D0, OTG_HS_DM, EVENTOUT
+B15 (PB15)
+  当前重要用途：IMU SPI2_MOSI
+  硬件AF：RTC_REFIN, TIM1_CH3N, TIM12_CH2, TIM8_CH3N, USART1_RX, SPI2_MOSI, I2S2_SDO, DFSDM_CKIN2, UART4_CTS, SDMMC2_D1, OTG_HS_DP, EVENTOUT
+C0 (PC0)
+  当前重要用途：KEY_HANDLER KEY1
+  硬件AF：DFSDM_CKIN0, DFSDM_DATIN4, SAI2_FS_B, OTG_HS_ULPI_STP, FMC_SDNWE, LCD_R5, EVENTOUT
+C1 (PC1)
+  当前重要用途：KEY_HANDLER KEY2
+  硬件AF：TRACED0, SAI1_D1, DFSDM_DATIN0, DFSDM_CKIN4, SPI2_MOSI, I2S2_SDO, SAI1_SD_A, SAI4_SD_A, SDMMC2_CK, SAI4_D1, ETH_MDC, MDIOS_MDC, EVENTOUT
+C2 (PC2)
+  当前重要用途：KEY_HANDLER KEY3
+  硬件AF：DFSDM_CKIN1, SPI2_MISO, I2S2_SDI, DFSDM_CKOUT, OTG_HS_ULPI_DIR, ETH_MII_TXD2, FMC_SDNE0, EVENTOUT
+C3 (PC3)
+  当前重要用途：KEY_HANDLER KEY4
+  硬件AF：DFSDM_DATIN1, SPI2_MOSI, I2S2_SDO, OTG_HS_ULPI_NXT, ETH_MII_TX_CLK, FMC_SDCKE0, EVENTOUT
+C4 (PC4)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_CKIN2, I2S1_MCK, SPDIFRX_IN2, ETH_MII_RXD0, ETH_RMII_RXD0, FMC_SDNE0, EVENTOUT
+C5 (PC5)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：SAI1_D3, DFSDM_DATIN2, SPDIFRX_IN3, SAI4_D3, ETH_MII_RXD1, ETH_RMII_RXD1, FMC_SDCKE0, COMP_1_OUT, EVENTOUT
+C6 (PC6)
+  当前重要用途：ENCODER2 A / TIM8_CH1；同时也是UART6_TX，双向互斥
+  硬件AF：HRTIM_CHA1, TIM3_CH1, TIM8_CH1, DFSDM_CKIN3, I2S2_MCK, USART6_TX, SDMMC1_D0DIR, FMC_NWAIT, SDMMC2_D6, SDMMC1_D6, DCMI_D0, LCD_HSYNC, EVENTOUT
+C7 (PC7)
+  当前重要用途：ENCODER2 B / TIM8_CH2；同时也是UART6_RX，双向互斥
+  硬件AF：TRGIO, HRTIM_CHA2, TIM3_CH2, TIM8_CH2, DFSDM_DATIN3, I2S3_MCK, USART6_RX, SDMMC1_D123DIR, FMC_NE1, SDMMC2_D7, SWPMI_TX, SDMMC1_D7, DCMI_D1, LCD_G6, EVENTOUT
+C8 (PC8)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TRACED1, HRTIM_CHB1, TIM3_CH3, TIM8_CH3, USART6_CK, UART5_RTS, FMC_NE2, FMC_NCE, SWPMI_RX, SDMMC1_D0, DCMI_D2, EVENTOUT
+C9 (PC9)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：MCO2, TIM3_CH4, TIM8_CH4, I2C3_SDA, I2S_CKIN, UART5_CTS, QUADSPI_BK1_IO0, LCD_G3, SWPMI_SUSPEND, SDMMC1_D1, DCMI_D3, LCD_B2, EVENTOUT
+C10 (PC10)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：HRTIM_EEV1, DFSDM_CKIN5, SPI3_SCK, I2S3_CK, USART3_TX, UART4_TX, QUADSPI_BK1_IO1, SDMMC1_D2, DCMI_D8, LCD_R2, EVENTOUT
+C11 (PC11)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：HRTIM_FLT2, DFSDM_DATIN5, SPI3_MISO, I2S3_SDI, USART3_RX, UART4_RX, QUADSPI_BK2_NCS, SDMMC1_D3, DCMI_D4, EVENTOUT
+C12 (PC12)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TRACED3, HRTIM_EEV2, SPI3_MOSI, I2S3_SDO, USART3_CK, UART5_TX, SDMMC1_CK, DCMI_D9, EVENTOUT
+C13 (PC13)
+  当前重要用途：板载K1
+  硬件AF：EVENTOUT
+D0 (PD0)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_CKIN6, SAI3_SCK_A, UART4_RX, CAN1_RX, FMC_D2, FMC_DA2, EVENTOUT
+D1 (PD1)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_DATIN6, SAI3_SD_A, UART4_TX, CAN1_TX, FMC_D3, FMC_DA3, EVENTOUT
+D2 (PD2)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TRACED2, TIM3_ETR, UART5_RX, SDMMC1_CMD, DCMI_D11, EVENTOUT
+D3 (PD3)
+  当前重要用途：MOTOR2 DIR GPIO
+  硬件AF：DFSDM_CKOUT, SPI2_SCK, I2S2_CK, USART2_CTS, USART2_NSS, FMC_CLK, DCMI_D5, LCD_G7, EVENTOUT
+D4 (PD4)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：HRTIM_FLT3, SAI3_FS_A, USART2_RTS, CAN1_RXFD, FMC_NOE, EVENTOUT
+D5 (PD5)
+  当前重要用途：MOTOR3 DIR GPIO
+  硬件AF：HRTIM_EEV3, USART2_TX, CAN1_TXFD, FMC_NWE, EVENTOUT
+D6 (PD6)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：SAI1_D1, DFSDM_CKIN4, DFSDM_DATIN1, SPI3_MOSI, I2S3_SDO, SAI1_SD_A, USART2_RX, SAI4_SD_A, CAN2_RXFD, SAI4_D1, SDMMC2_CK, FMC_NWAIT, DCMI_D10, LCD_B2, EVENTOUT
+D7 (PD7)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_DATIN4, SPI1_MOSI, I2S1_SDO, DFSDM_CKIN1, USART2_CK, SPDIFRX_IN0, SDMMC2_CMD, FMC_NE1, EVENTOUT
+D8 (PD8)
+  当前重要用途：WIRELESS0 UART3_TX
+  硬件AF：DFSDM_CKIN3, SAI3_SCK_B, USART3_TX, SPDIFRX_IN1, FMC_D13, FMC_DA13, EVENTOUT
+D9 (PD9)
+  当前重要用途：WIRELESS0 UART3_RX
+  硬件AF：DFSDM_DATIN3, SAI3_SD_B, USART3_RX, CAN2_RXFD, FMC_D14, FMC_DA14, EVENTOUT
+D10 (PD10)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_CKOUT, SAI3_FS_B, USART3_CK, CAN2_TXFD, FMC_D15, FMC_DA15, LCD_B3, EVENTOUT
+D11 (PD11)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM2_IN2, I2C4_SMBA, USART3_CTS, USART3_NSS, QUADSPI_BK1_IO0, SAI2_SD_A, FMC_A16, EVENTOUT
+D12 (PD12)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM1_IN1, TIM4_CH1, LPTIM2_IN1, I2C4_SCL, USART3_RTS, QUADSPI_BK1_IO1, SAI2_FS_A, FMC_A17, EVENTOUT
+D13 (PD13)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM1_OUT, TIM4_CH2, I2C4_SDA, QUADSPI_BK1_IO3, SAI2_SCK_A, FMC_A18, EVENTOUT
+D14 (PD14)
+  当前重要用途：MOTOR0 PWM / TIM4_CH3
+  硬件AF：TIM4_CH3, SAI3_MCLK_B, UART8_CTS, FMC_D0, FMC_DA0, EVENTOUT
+D15 (PD15)
+  当前重要用途：MOTOR0 DIR GPIO
+  硬件AF：TIM4_CH4, SAI3_MCLK_A, UART8_RTS, FMC_D1, FMC_DA1, EVENTOUT
+E0 (PE0)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM1_ETR, TIM4_ETR, HRTIM_SCIN, LPTIM2_ETR, UART8_RX, CAN1_RXFD, SAI2_MCK_A, FMC_NBL0, DCMI_D2, EVENTOUT
+E1 (PE1)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM1_IN2, HRTIM_SCOUT, UART8_TX, CAN1_TXFD, FMC_NBL1, DCMI_D3, EVENTOUT
+E2 (PE2)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TRACECLK, SAI1_CK1, SPI4_SCK, SAI1_MCLK_A, SAI4_MCLK_A, QUADSPI_BK1_IO2, SAI4_CK1, ETH_MII_TXD3, FMC_A23, EVENTOUT
+E3 (PE3)
+  当前重要用途：板载LED
+  硬件AF：TRACED0, TIM15_BKIN, SAI1_SD_B, SAI4_SD_B, FMC_A19, EVENTOUT
+E4 (PE4)
+  当前重要用途：IMU963 CS
+  硬件AF：TRACED1, SAI1_D2, DFSDM_DATIN3, TIM15_CH1N, SPI4_NSS, SAI1_FS_A, SAI4_FS_A, SAI4_D2, FMC_A20, DCMI_D4, LCD_B0, EVENTOUT
+E5 (PE5)
+  当前重要用途：MOTOR1 PWM / TIM15_CH1；与SPI4_MISO冲突
+  硬件AF：TRACED2, SAI1_CK2, DFSDM_CKIN3, TIM15_CH1, SPI4_MISO, SAI1_SCK_A, SAI4_SCK_A, SAI4_CK2, FMC_A21, DCMI_D6, LCD_G0, EVENTOUT
+E6 (PE6)
+  当前重要用途：MOTOR1 DIR GPIO；与SPI4_MOSI冲突
+  硬件AF：TRACED3, TIM1_BKIN2, SAI1_D1, TIM15_CH2, SPI4_MOSI, SAI1_SD_A, SAI4_SD_A, SAI4_D1, SAI2_MCK_B, TIM1_BKIN2_COMP12, FMC_A22, DCMI_D7, LCD_G1, EVENTOUT
+E7 (PE7)
+  当前重要用途：WIRELESS1 UART7_RX
+  硬件AF：TIM1_ETR, DFSDM_DATIN2, UART7_RX, QUADSPI_BK2_IO0, FMC_D4, FMC_DA4, EVENTOUT
+E8 (PE8)
+  当前重要用途：WIRELESS1 UART7_TX
+  硬件AF：TIM1_CH1N, DFSDM_CKIN2, UART7_TX, QUADSPI_BK2_IO1, FMC_D5, FMC_DA5, COMP_2_OUT, EVENTOUT
+E9 (PE9)
+  当前重要用途：ENCODER3 A / TIM1_CH1
+  硬件AF：TIM1_CH1, DFSDM_CKOUT, UART7_RTS, QUADSPI_BK2_IO2, FMC_D6, FMC_DA6, EVENTOUT
+E10 (PE10)
+  当前重要用途：未被V11 smartcar默认分配；仍可由通用EXTI fallback使用
+  硬件AF：TIM1_CH2N, DFSDM_DATIN4, UART7_CTS, QUADSPI_BK2_IO3, FMC_D7, FMC_DA7, EVENTOUT
+E11 (PE11)
+  当前重要用途：ENCODER3 B / TIM1_CH2
+  硬件AF：TIM1_CH2, DFSDM_CKIN4, SPI4_NSS, SAI2_SD_B, FMC_D8, FMC_DA8, LCD_G3, EVENTOUT
+E12 (PE12)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH3N, DFSDM_DATIN5, SPI4_SCK, SAI2_SCK_B, FMC_D9, FMC_DA9, COMP_1_OUT, LCD_B4, EVENTOUT
+E13 (PE13)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH3, DFSDM_CKIN5, SPI4_MISO, SAI2_FS_B, FMC_D10, FMC_DA10, COMP_2_OUT, LCD_DE, EVENTOUT
+E14 (PE14)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH4, SPI4_MOSI, SAI2_MCK_B, FMC_D11, FMC_DA11, LCD_CLK, EVENTOUT
+E15 (PE15)
+  当前重要用途：未被V11 smartcar默认分配；仍可由通用EXTI fallback使用
+  硬件AF：TIM1_BKIN, HDMI__TIM1_BKIN, FMC_D12, FMC_DA12, TIM1_BKIN_COMP12, LCD_R7, EVENTOUT
+LED_BLUE (PE3)
+  当前重要用途：板载LED
+  硬件AF：TRACED0, TIM15_BKIN, SAI1_SD_B, SAI4_SD_B, FMC_A19, EVENTOUT
+KEY_1 (PC13)
+  当前重要用途：板载K1
+  硬件AF：EVENTOUT
+QSPI_CS (PB6)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM16_CH1N, TIM4_CH1, HRTIM_EEV8, I2C1_SCL, HDMI_CEC, I2C4_SCL, USART1_TX, LPUART1_TX, CAN2_TX, QUADSPI_BK1_NCS, DFSDM_DATIN5, FMC_SDNE1, DCMI_D5, UART5_TX, EVENTOUT
+QSPI_CLK (PB2)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：SAI1_D1, DFSDM_CKIN1, SAI1_SD_A, SPI3_MOSI, I2S3_SDO, SAI4_SD_A, QUADSPI_CLK, SAI4_D1, ETH_TX_ER, EVENTOUT
+QSPI_D0 (PD11)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM2_IN2, I2C4_SMBA, USART3_CTS, USART3_NSS, QUADSPI_BK1_IO0, SAI2_SD_A, FMC_A16, EVENTOUT
+QSPI_D1 (PD12)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM1_IN1, TIM4_CH1, LPTIM2_IN1, I2C4_SCL, USART3_RTS, QUADSPI_BK1_IO1, SAI2_FS_A, FMC_A17, EVENTOUT
+QSPI_D2 (PE2)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TRACECLK, SAI1_CK1, SPI4_SCK, SAI1_MCLK_A, SAI4_MCLK_A, QUADSPI_BK1_IO2, SAI4_CK1, ETH_MII_TXD3, FMC_A23, EVENTOUT
+QSPI_D3 (PD13)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM1_OUT, TIM4_CH2, I2C4_SDA, QUADSPI_BK1_IO3, SAI2_SCK_A, FMC_A18, EVENTOUT
+USB_DM (PA11)
+  当前重要用途：USB DM保留
+  硬件AF：TIM1_CH4, HRTIM_CHD1, LPUART1_CTS, SPI2_NSS, I2S2_WS, UART4_RX, USART1_CTS, USART1_NSS, CAN1_RX, OTG_FS_DM, LCD_R4, EVENTOUT
+USB_DP (PA12)
+  当前重要用途：USB DP保留
+  硬件AF：TIM1_ETR, HRTIM_CHD2, LPUART1_RTS, SPI2_SCK, I2S2_CK, UART4_TX, USART1_RTS, SAI2_FS_B, CAN1_TX, OTG_FS_DP, LCD_R5, EVENTOUT
+OSC32_IN (PC14)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：EVENTOUT
+OSC32_OUT (PC15)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：EVENTOUT
+SDIO_D0 (PC8)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TRACED1, HRTIM_CHB1, TIM3_CH3, TIM8_CH3, USART6_CK, UART5_RTS, FMC_NE2, FMC_NCE, SWPMI_RX, SDMMC1_D0, DCMI_D2, EVENTOUT
+SDIO_D1 (PC9)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：MCO2, TIM3_CH4, TIM8_CH4, I2C3_SDA, I2S_CKIN, UART5_CTS, QUADSPI_BK1_IO0, LCD_G3, SWPMI_SUSPEND, SDMMC1_D1, DCMI_D3, LCD_B2, EVENTOUT
+SDIO_D2 (PC10)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：HRTIM_EEV1, DFSDM_CKIN5, SPI3_SCK, I2S3_CK, USART3_TX, UART4_TX, QUADSPI_BK1_IO1, SDMMC1_D2, DCMI_D8, LCD_R2, EVENTOUT
+SDIO_D3 (PC11)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：HRTIM_FLT2, DFSDM_DATIN5, SPI3_MISO, I2S3_SDI, USART3_RX, UART4_RX, QUADSPI_BK2_NCS, SDMMC1_D3, DCMI_D4, EVENTOUT
+SDIO_CMD (PD2)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TRACED2, TIM3_ETR, UART5_RX, SDMMC1_CMD, DCMI_D11, EVENTOUT
+SDIO_CK (PC12)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TRACED3, HRTIM_EEV2, SPI3_MOSI, I2S3_SDO, USART3_CK, UART5_TX, SDMMC1_CK, DCMI_D9, EVENTOUT
+SD_SW (PD4)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：HRTIM_FLT3, SAI3_FS_A, USART2_RTS, CAN1_RXFD, FMC_NOE, EVENTOUT
+OTG_FS_POWER (PD10)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_CKOUT, SAI3_FS_B, USART3_CK, CAN2_TXFD, FMC_D15, FMC_DA15, LCD_B3, EVENTOUT
+OTG_FS_OVER_CURRENT (PG7)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：HRTIM_CHE2, SAI1_MCLK_A, USART6_CK, FMC_INT, DCMI_D13, LCD_CLK, EVENTOUT
+USB_VBUS (PA9)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH2, HRTIM_CHC1, LPUART1_TX, I2C3_SMBA, SPI2_SCK, I2S2_CK, USART1_TX, CAN1_RXFD, ETH_TX_ER, DCMI_D0, LCD_R5, EVENTOUT
+USB_ID (PA10)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH3, HRTIM_CHC2, LPUART1_RX, USART1_RX, CAN1_TXFD, OTG_FS_ID, MDIOS_MDIO, LCD_B4, DCMI_D1, LCD_B1, EVENTOUT
+UART2_TX (PA2)
+  当前重要用途：UART2_TX（已从MOTOR1释放）
+  硬件AF：TIM2_CH3, TIM5_CH3, LPTIM4_OUT, TIM15_CH1, USART2_TX, SAI2_SCK_B, ETH_MDIO, MDIOS_MDIO, LCD_R1, EVENTOUT
+UART2_RX (PA3)
+  当前重要用途：UART2_RX（已从MOTOR1释放）
+  硬件AF：TIM2_CH4, TIM5_CH4, LPTIM5_OUT, TIM15_CH2, USART2_RX, LCD_B2, OTG_HS_ULPI_D0, ETH_MII_COL, LCD_B5, EVENTOUT
+UART3_TX (PD8)
+  当前重要用途：WIRELESS0 UART3_TX
+  硬件AF：DFSDM_CKIN3, SAI3_SCK_B, USART3_TX, SPDIFRX_IN1, FMC_D13, FMC_DA13, EVENTOUT
+UART3_RX (PD9)
+  当前重要用途：WIRELESS0 UART3_RX
+  硬件AF：DFSDM_DATIN3, SAI3_SD_B, USART3_RX, CAN2_RXFD, FMC_D14, FMC_DA14, EVENTOUT
+UART4_TX (PD1)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_DATIN6, SAI3_SD_A, UART4_TX, CAN1_TX, FMC_D3, FMC_DA3, EVENTOUT
+UART4_RX (PD0)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_CKIN6, SAI3_SCK_A, UART4_RX, CAN1_RX, FMC_D2, FMC_DA2, EVENTOUT
+UART7_TX (PE8)
+  当前重要用途：WIRELESS1 UART7_TX
+  硬件AF：TIM1_CH1N, DFSDM_CKIN2, UART7_TX, QUADSPI_BK2_IO1, FMC_D5, FMC_DA5, COMP_2_OUT, EVENTOUT
+UART7_RX (PE7)
+  当前重要用途：WIRELESS1 UART7_RX
+  硬件AF：TIM1_ETR, DFSDM_DATIN2, UART7_RX, QUADSPI_BK2_IO0, FMC_D4, FMC_DA4, EVENTOUT
+UART8_TX (PE1)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM1_IN2, HRTIM_SCOUT, UART8_TX, CAN1_TXFD, FMC_NBL1, DCMI_D3, EVENTOUT
+UART8_RX (PE0)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：LPTIM1_ETR, TIM4_ETR, HRTIM_SCIN, LPTIM2_ETR, UART8_RX, CAN1_RXFD, SAI2_MCK_A, FMC_NBL0, DCMI_D2, EVENTOUT
+SPI2_NSS (PB12)
+  当前重要用途：IMU660 CS
+  硬件AF：TIM1_BKIN, I2C2_SMBA, SPI2_NSS, I2S2_WS, DFSDM_DATIN1, USART3_CK, CAN2_RX, OTG_HS_ULPI_D5, ETH_MII_TXD0, ETH_RMII_TXD0, OTG_HS_ID, TIM1_BKIN_COMP12, UART5_RX, EVENTOUT
+SPI2_SCK (PB13)
+  当前重要用途：IMU SPI2_SCK
+  硬件AF：TIM1_CH1N, LPTIM2_OUT, SPI2_SCK, I2S2_CK, DFSDM_CKIN1, USART3_CTS, USART3_NSS, CAN2_TX, OTG_HS_ULPI_D6, ETH_MII_TXD1, ETH_RMII_TXD1, UART5_TX, EVENTOUT
+SPI2_MISO (PB14)
+  当前重要用途：IMU SPI2_MISO
+  硬件AF：TIM1_CH2N, TIM12_CH1, TIM8_CH2N, USART1_TX, SPI2_MISO, I2S2_SDI, DFSDM_DATIN2, USART3_RTS, UART4_RTS, SDMMC2_D0, OTG_HS_DM, EVENTOUT
+SPI2_MOSI (PB15)
+  当前重要用途：IMU SPI2_MOSI
+  硬件AF：RTC_REFIN, TIM1_CH3N, TIM12_CH2, TIM8_CH3N, USART1_RX, SPI2_MOSI, I2S2_SDO, DFSDM_CKIN2, UART4_CTS, SDMMC2_D1, OTG_HS_DP, EVENTOUT
+SPI4_NSS (PE4)
+  当前重要用途：IMU963 CS
+  硬件AF：TRACED1, SAI1_D2, DFSDM_DATIN3, TIM15_CH1N, SPI4_NSS, SAI1_FS_A, SAI4_FS_A, SAI4_D2, FMC_A20, DCMI_D4, LCD_B0, EVENTOUT
+SPI4_SCK (PE12)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH3N, DFSDM_DATIN5, SPI4_SCK, SAI2_SCK_B, FMC_D9, FMC_DA9, COMP_1_OUT, LCD_B4, EVENTOUT
+SPI4_MISO (PE13)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH3, DFSDM_CKIN5, SPI4_MISO, SAI2_FS_B, FMC_D10, FMC_DA10, COMP_2_OUT, LCD_DE, EVENTOUT
+SPI4_MOSI (PE14)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM1_CH4, SPI4_MOSI, SAI2_MCK_B, FMC_D11, FMC_DA11, LCD_CLK, EVENTOUT
+I2C1_SCL (PB8)
+  当前重要用途：MOTOR2 PWM / TIM16_CH1；与I2C1冲突
+  硬件AF：TIM16_CH1, TIM4_CH3, DFSDM_CKIN7, I2C1_SCL, I2C4_SCL, SDMMC1_CKIN, UART4_RX, CAN1_RX, SDMMC2_D4, ETH_MII_TXD3, SDMMC1_D4, DCMI_D6, LCD_B6, EVENTOUT
+I2C1_SDA (PB9)
+  当前重要用途：MOTOR3 PWM / TIM17_CH1；与I2C1冲突
+  硬件AF：TIM17_CH1, TIM4_CH4, DFSDM_DATIN7, I2C1_SDA, SPI2_NSS, I2S2_WS, I2C4_SDA, SDMMC1_CDIR, UART4_TX, CAN1_TX, SDMMC2_D5, I2C4_SMBA, SDMMC1_D5, DCMI_D7, LCD_B7, EVENTOUT
+I2C2_SCL (PB10)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM2_CH3, HRTIM_SCOUT, LPTIM2_IN1, I2C2_SCL, SPI2_SCK, I2S2_CK, DFSDM_DATIN7, USART3_TX, QUADSPI_BK1_NCS, OTG_HS_ULPI_D3, ETH_MII_RX_ER, LCD_G4, EVENTOUT
+I2C2_SDA (PB11)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：TIM2_CH4, HRTIM_SCIN, LPTIM2_ETR, I2C2_SDA, DFSDM_CKIN7, USART3_RX, OTG_HS_ULPI_D4, ETH_MII_TX_EN, ETH_RMII_TX_EN, LCD_G5, EVENTOUT
+ADC0 (PC0)
+  当前重要用途：KEY_HANDLER KEY1
+  硬件AF：DFSDM_CKIN0, DFSDM_DATIN4, SAI2_FS_B, OTG_HS_ULPI_STP, FMC_SDNWE, LCD_R5, EVENTOUT
+ADC1 (PC1)
+  当前重要用途：KEY_HANDLER KEY2
+  硬件AF：TRACED0, SAI1_D1, DFSDM_DATIN0, DFSDM_CKIN4, SPI2_MOSI, I2S2_SDO, SAI1_SD_A, SAI4_SD_A, SDMMC2_CK, SAI4_D1, ETH_MDC, MDIOS_MDC, EVENTOUT
+ADC2 (PC2)
+  当前重要用途：KEY_HANDLER KEY3
+  硬件AF：DFSDM_CKIN1, SPI2_MISO, I2S2_SDI, DFSDM_CKOUT, OTG_HS_ULPI_DIR, ETH_MII_TXD2, FMC_SDNE0, EVENTOUT
+ADC3 (PC3)
+  当前重要用途：KEY_HANDLER KEY4
+  硬件AF：DFSDM_DATIN1, SPI2_MOSI, I2S2_SDO, OTG_HS_ULPI_NXT, ETH_MII_TX_CLK, FMC_SDCKE0, EVENTOUT
+ADC4 (PC4)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：DFSDM_CKIN2, I2S1_MCK, SPDIFRX_IN2, ETH_MII_RXD0, ETH_RMII_RXD0, FMC_SDNE0, EVENTOUT
+ADC5 (PC5)
+  当前重要用途：未被V11 smartcar默认分配；仍需检查板载/外设冲突
+  硬件AF：SAI1_D3, DFSDM_DATIN2, SPDIFRX_IN3, SAI4_D3, ETH_MII_RXD1, ETH_RMII_RXD1, FMC_SDCKE0, COMP_1_OUT, EVENTOUT
+PWM0 (PD14)
+  当前重要用途：MOTOR0 PWM / TIM4_CH3
+  硬件AF：TIM4_CH3, SAI3_MCLK_B, UART8_CTS, FMC_D0, FMC_DA0, EVENTOUT
+PWM1 (PD15)
+  当前重要用途：MOTOR0 DIR GPIO
+  硬件AF：TIM4_CH4, SAI3_MCLK_A, UART8_RTS, FMC_D1, FMC_DA1, EVENTOUT
+
+【说明】
+完整固定分配、冲突与限制见firmware-V11.0/PIN_ASSIGNMENT.txt。
+本文件沿用V10的完整AF清单，并按V11资源修改更新；V10全文已备份到firmware-V11.0/PIN_SUMMARY_BEFORE_V11.txt。

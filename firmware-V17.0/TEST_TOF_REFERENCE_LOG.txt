@@ -1,0 +1,8 @@
+test_invalid_channel (__main__.TofReferenceTests.test_invalid_channel) ... ok
+test_tca_channel_masks (__main__.TofReferenceTests.test_tca_channel_masks) ... ok
+test_timing_ranges (__main__.TofReferenceTests.test_timing_ranges) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK

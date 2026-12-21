@@ -1,0 +1,13 @@
+Windows PowerShell（指定Ubuntu，不能依赖默认WSL发行版）：
+wsl -d Ubuntu -u ku -- bash /mnt/d/Users/billiards_robot/firmware-V13.0/build_firmware.sh
+
+脚本校验MicroPython HEAD、25个源码文件SHA256和依赖提交，再执行：
+cd /home/ku/src/micropython/ports/stm32
+make BOARD=WEACTSTUDIO_MINI_STM32H743 BUILD=build-WEACTSTUDIO_MINI_STM32H743-V13.0 -j2
+
+成功后把本次bin/hex/dfu/elf/map复制进firmware-V13.0，重写固件SHA256和完成标记。
+不调用make clean，不删除旧构建，不自动下载依赖，不烧录。
+脚本默认本机 /home/ku/src/micropython 已应用该source覆盖快照。本次只改动smartcar_tof.c。
+在其他工作区先人工比较/合并source；不要盲目覆盖自己的改动。哈希不匹配即停止。
+source不是完整仓库；基线HEAD=52b5fbcb4b7961356c83ba0c533ee42acdfa0169。
+构建脚本不自动覆盖或还原Git。

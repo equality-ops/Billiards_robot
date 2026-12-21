@@ -1,0 +1,40 @@
+firmware-V11.0 引脚与定时器分配
+日期：2026-09-20
+板卡：WEACTSTUDIO_MINI_STM32H743 / STM32H743VIT6
+
+一、编码器
+组(0开始)  A引脚  B引脚  实现                       timer()
+ENCODER0   PA0    PA1    TIM2_CH1/CH2硬件x4        2
+ENCODER1   PA6    PA7    TIM3_CH1/CH2硬件x4        3
+ENCODER2   PC6    PC7    TIM8_CH1/CH2硬件x4        8
+ENCODER3   PE9    PE11   TIM1_CH1/CH2硬件x4        1
+
+ENCODER2与UART6共享PC6/PC7，二者不能同时使用。本版实现双向保护：
+- UART6已启用，再创建encoder("C6", "C7") -> OSError: UART6 already uses C6/C7
+- 编码器已启用，再初始化UART(6, ...) -> OSError: C6/C7 already used by smartcar encoder
+先调用deinit()释放当前对象后，才能初始化另一方。
+
+二、ticker（保持V10）
+ticker(0) -> TIM12
+ticker(1) -> TIM13
+ticker(2) -> TIM14
+ticker(3) -> TIM6
+TIM7保持空闲。
+
+三、MOTOR_CONTROLLER（保持V10）
+index  PWM引脚  DIR引脚  默认定时器/通道
+0      PD14     PD15     TIM4_CH3
+1      PE5      PE6      TIM15_CH1
+2      PB8      PD3      TIM16_CH1
+3      PB9      PD5      TIM17_CH1
+
+四、UART相关（保持V10，新增互斥保护）
+UART2: PA2 TX / PA3 RX
+UART6: PC6 TX / PC7 RX（与ENCODER2/TIM8共享，禁止同时初始化）
+WIRELESS_UART默认仍仅使用UART3或UART7。
+
+五、默认定时器集合
+MOTOR:   {4, 15, 16, 17}
+ENCODER: {1, 2, 3, 8}
+TICKER:  {6, 12, 13, 14}
+三组默认集合互不重叠；UART6冲突属于PC6/PC7物理引脚复用冲突。

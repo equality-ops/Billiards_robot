@@ -1,0 +1,19 @@
+V14.0 相对 V13.0 — 2026-10-14
+1. ticker.callback(fn, *, hard=False, max_pending=64)：默认改为可分配堆内存的延后回调。
+2. C层capture_list和底层Timer仍使用hard=True；不删除gc_lock或改变MicroPython运行时。
+3. 每个会话使用固定字段记录pending；每次VM调度处理一次，不在一次调度中无界排空。
+4. 同一会话最多一个已排队/执行中的调度任务；队列满时下次IRQ重试。
+5. 有界积压、丢弃最新通知、饱和错误计数，提供stats()。
+6. start/callback切换新会话，GC跟踪旧会话直至旧任务退出；stop/restart后旧任务失效。
+7. stop丢弃未执行积压并计入cancelled；不强制终止已经执行中的回调。
+8. 默认软回调异常仅关闭该回调，不关闭C采集；已安装的新会话不受旧回调异常影响。
+9. 定时器初始化失败时回滚running和资源占用。
+10. 软复位起点先停止ticker并使旧任务失效，然后执行原motor/TOF/IMU等清理。
+11. 新增18/19/20示例、实际C分发函数主机模拟测试、REPL修改位置说明。
+
+改动源文件仅两个：
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/modsmartcar.c
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h
+
+不作承诺：无延迟、无限任务不丢失、每次历史样本可重放、修复所有硬件故障。
+未修改已有欢迎语内容；用户尚未指定要显示的文字。

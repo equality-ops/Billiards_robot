@@ -1,0 +1,11 @@
+Release: firmware-V10.0
+Date: 2026-09-20
+Board: WEACTSTUDIO_MINI_STM32H743
+MCU: STM32H743VIT6
+Active source tree: /home/ku/src/micropython
+Expected MicroPython HEAD: 52b5fbcb4b7961356c83ba0c533ee42acdfa0169
+Dedicated build directory: build-WEACTSTUDIO_MINI_STM32H743-V10.0
+
+Delivery state: source only.
+No make/C compilation/link/flash/hardware validation was performed by the assistant.
+A successful user build will place bin/hex/dfu/elf/map in this directory.

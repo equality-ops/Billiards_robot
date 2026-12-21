@@ -1,0 +1,13 @@
+Vendor reference: SEEKFREE RT1064 open source library
+Origin: https://gitee.com/seekfree/RT1064_Library.git
+Revision: 1223cdbf763acb7d501d20164520da1f6d978e8b
+Copyright (c) 2022 SEEKFREE. GPL-3.0-or-later.
+Referenced files: libraries/zf_device/zf_device_imu660rb.c/.h,
+libraries/zf_device/zf_device_imu963ra.c/.h,
+libraries/zf_components/seekfree_assistant.c/.h.
+The new IMU and wireless files adapt register initialisation and framing for
+STM32H743/MicroPython, adding bounded SPI polling, ownership, VM roots and
+error handling. They carry GPL-3.0-or-later notices rather than claiming the
+vendor-derived parts are MIT. Original MicroPython files retain their licenses.
+License text is included. Check applicable licenses before distributing a
+combined firmware/source package; this notice is not a licensing audit.

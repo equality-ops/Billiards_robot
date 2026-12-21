@@ -1,0 +1,542 @@
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/bdev.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/board.json: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/board_init.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/deploy.md: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/machine_board.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/manifest.py: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/mpconfigboard.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/pins.csv: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/stm32h7xx_hal_conf.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/LICENSE-Seekfree-GPL-3.0.txt: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/THIRD_PARTY_NOTICES.txt: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/micropython.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/modsmartcar.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_extra.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_extra.h: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_imu.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_wireless.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/test/micropython.mk: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/usermods/test/modtest.c: OK
+ports/stm32/boards/WEACTSTUDIO_MINI_STM32H743/weact_stm32h743.ld: OK
+ports/stm32/boards/stm32h743_af.csv: OK
+ports/stm32/machine_uart.c: OK
+ports/stm32/modmachine.c: OK
+Use make V=1 or set BUILD_VERBOSE in your environment to increase build verbosity.
+Including User C Module from boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar
+Including User C Module from boards/WEACTSTUDIO_MINI_STM32H743/usermods/test
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/boards/WEACTSTUDIO_MINI_STM32H743/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/drivers/bus/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/drivers/dht/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/drivers/memory/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/extmod/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/extmod/mbedtls/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/libm_dbl/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/littlefs/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/oofatfs/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/stm32lib/CMSIS/STM32H7xx/Source/Templates/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/stm32lib/CMSIS/STM32H7xx/Source/Templates/gcc/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/stm32lib/STM32H7xx_HAL_Driver/Src/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/audio/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/cdc/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/dfu/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/hid/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/midi/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/msc/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/mtp/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/net/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/printer/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/usbtmc/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/vendor/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/class/video/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/common/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/device/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/host/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/portable/st/stm32_fsdev/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/portable/synopsys/dwc2/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/lib/tinyusb/src/typec/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/py/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/shared/libc/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/shared/netutils/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/shared/readline/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/shared/runtime/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/shared/timeutils/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/shared/tinyusb/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/smartcar/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/test/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/usbdev/class/src/
+mkdir -p build-WEACTSTUDIO_MINI_STM32H743-V15.0/usbdev/core/src/
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/pybcdc.inf
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/pins.h
+GEN stmconst build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/modstm_const.h
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/pybcdc_inf.h
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/mpversion.h
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/qstr.i.last
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/qstr.split
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/moduledefs.split
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/root_pointers.split
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/compressed.split
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/plli2stable.h
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/pllfreqtable.h
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/qstrdefs.collected.h
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/moduledefs.collected
+QSTR updated
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/root_pointers.collected
+Module registrations updated
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/compressed.collected
+Root pointer registrations updated
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/qstrdefs.generated.h
+Compressed data updated
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/moduledefs.h
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/root_pointers.h
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/genhdr/compressed.data.h
+AS ../../lib/stm32lib/CMSIS/STM32H7xx/Source/Templates/gcc/startup_stm32h743xx.s
+CC ../../lib/stm32lib/CMSIS/STM32H7xx/Source/Templates/system_stm32h7xx.c
+CC system_stm32.c
+AS resethandler.s
+AS ../../shared/runtime/gchelper_thumb2.s
+CC boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/modsmartcar.c
+CC boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_extra.c
+CC boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_imu.c
+CC boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_wireless.c
+CC boards/WEACTSTUDIO_MINI_STM32H743/usermods/smartcar/smartcar_tof.c
+CC boards/WEACTSTUDIO_MINI_STM32H743/usermods/test/modtest.c
+CC ../../py/mpstate.c
+CC ../../py/nlr.c
+CC ../../py/nlrx86.c
+CC ../../py/nlrx64.c
+CC ../../py/nlrthumb.c
+CC ../../py/nlraarch64.c
+CC ../../py/nlrmips.c
+CC ../../py/nlrpowerpc.c
+CC ../../py/nlrxtensa.c
+CC ../../py/nlrrv32.c
+CC ../../py/nlrrv64.c
+CC ../../py/nlrloong64.c
+CC ../../py/nlrsetjmp.c
+CC ../../py/malloc.c
+CC ../../py/gc.c
+CC ../../py/pystack.c
+CC ../../py/qstr.c
+CC ../../py/vstr.c
+CC ../../py/mpprint.c
+CC ../../py/unicode.c
+CC ../../py/mpz.c
+CC ../../py/reader.c
+CC ../../py/lexer.c
+CC ../../py/parse.c
+CC ../../py/scope.c
+CC ../../py/compile.c
+CC ../../py/emitcommon.c
+CC ../../py/emitbc.c
+CC ../../py/asmbase.c
+CC ../../py/asmx64.c
+CC ../../py/emitnx64.c
+CC ../../py/asmx86.c
+CC ../../py/emitnx86.c
+CC ../../py/asmthumb.c
+CC ../../py/emitnthumb.c
+CC ../../py/emitinlinethumb.c
+CC ../../py/asmarm.c
+CC ../../py/emitnarm.c
+CC ../../py/asmxtensa.c
+CC ../../py/emitnxtensa.c
+CC ../../py/emitinlinextensa.c
+CC ../../py/emitnxtensawin.c
+CC ../../py/asmrv32.c
+CC ../../py/emitnrv32.c
+CC ../../py/emitinlinerv32.c
+CC ../../py/emitndebug.c
+CC ../../py/formatfloat.c
+CC ../../py/parsenumbase.c
+CC ../../py/parsenum.c
+CC ../../py/emitglue.c
+CC ../../py/persistentcode.c
+CC ../../py/runtime.c
+CC ../../py/runtime_utils.c
+CC ../../py/scheduler.c
+CC ../../py/nativeglue.c
+CC ../../py/pairheap.c
+CC ../../py/ringbuf.c
+CC ../../py/cstack.c
+CC ../../py/stackctrl.c
+CC ../../py/argcheck.c
+CC ../../py/warning.c
+CC ../../py/profile.c
+CC ../../py/map.c
+CC ../../py/obj.c
+CC ../../py/objarray.c
+CC ../../py/objattrtuple.c
+CC ../../py/objbool.c
+CC ../../py/objboundmeth.c
+CC ../../py/objcell.c
+CC ../../py/objclosure.c
+CC ../../py/objcode.c
+CC ../../py/objcomplex.c
+CC ../../py/objdeque.c
+CC ../../py/objdict.c
+CC ../../py/objenumerate.c
+CC ../../py/objexcept.c
+CC ../../py/objfilter.c
+CC ../../py/objfloat.c
+CC ../../py/objfun.c
+CC ../../py/objgenerator.c
+CC ../../py/objgetitemiter.c
+CC ../../py/objint.c
+CC ../../py/objint_longlong.c
+CC ../../py/objint_mpz.c
+CC ../../py/objlist.c
+CC ../../py/objmap.c
+CC ../../py/objmodule.c
+CC ../../py/objobject.c
+CC ../../py/objpolyiter.c
+CC ../../py/objproperty.c
+CC ../../py/objnone.c
+CC ../../py/objnamedtuple.c
+CC ../../py/objrange.c
+CC ../../py/objreversed.c
+CC ../../py/objringio.c
+CC ../../py/objset.c
+CC ../../py/objsingleton.c
+CC ../../py/objslice.c
+CC ../../py/objstr.c
+CC ../../py/objstrunicode.c
+CC ../../py/objstringio.c
+CC ../../py/objtemplate.c
+CC ../../py/objtuple.c
+CC ../../py/objtype.c
+CC ../../py/objzip.c
+CC ../../py/opmethods.c
+CC ../../py/sequence.c
+CC ../../py/stream.c
+CC ../../py/binary.c
+CC ../../py/builtinimport.c
+CC ../../py/builtinevex.c
+CC ../../py/builtinhelp.c
+CC ../../py/modarray.c
+CC ../../py/modbuiltins.c
+CC ../../py/modcollections.c
+CC ../../py/modgc.c
+CC ../../py/modio.c
+CC ../../py/modmath.c
+CC ../../py/modcmath.c
+CC ../../py/modmicropython.c
+CC ../../py/modstring.c
+CC ../../py/modstruct.c
+CC ../../py/modsys.c
+CC ../../py/moderrno.c
+CC ../../py/modthread.c
+CC ../../py/modweakref.c
+CC ../../py/vm.c
+CC ../../py/bc.c
+CC ../../py/showbc.c
+CC ../../py/repl.c
+CC ../../py/smallint.c
+CC ../../py/frozenmod.c
+CC ../../extmod/machine_adc.c
+MPY asyncio/__init__.py
+MPY asyncio/core.py
+MPY asyncio/event.py
+MPY asyncio/funcs.py
+MPY asyncio/lock.py
+MPY asyncio/stream.py
+MPY uasyncio.py
+MPY dht.py
+MPY onewire.py
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/frozen_content.c
+CC ../../extmod/machine_adc_block.c
+CC ../../extmod/machine_bitstream.c
+CC ../../extmod/machine_can.c
+CC ../../extmod/machine_i2c.c
+CC ../../extmod/machine_i2c_target.c
+CC ../../extmod/machine_i2s.c
+CC ../../extmod/machine_mem.c
+CC ../../extmod/machine_pinbase.c
+CC ../../extmod/machine_pulse.c
+CC ../../extmod/machine_pwm.c
+CC ../../extmod/machine_signal.c
+CC ../../extmod/machine_spi.c
+CC ../../extmod/machine_timer.c
+CC ../../extmod/machine_uart.c
+CC ../../extmod/machine_usb_device.c
+CC ../../extmod/machine_wdt.c
+CC ../../extmod/modasyncio.c
+CC ../../extmod/modbinascii.c
+CC ../../extmod/modbluetooth.c
+CC ../../extmod/modbtree.c
+CC ../../extmod/modcryptolib.c
+CC ../../extmod/moddeflate.c
+CC ../../extmod/modframebuf.c
+CC ../../extmod/modhashlib.c
+CC ../../extmod/modheapq.c
+CC ../../extmod/modjson.c
+CC ../../extmod/modlwip.c
+CC ../../extmod/modmachine.c
+CC ../../extmod/modmarshal.c
+CC ../../extmod/modnetwork.c
+CC ../../extmod/modonewire.c
+CC ../../extmod/modopenamp.c
+CC ../../extmod/modopenamp_remoteproc.c
+CC ../../extmod/modopenamp_remoteproc_store.c
+CC ../../extmod/modos.c
+CC ../../extmod/modplatform.c
+CC ../../extmod/modrandom.c
+CC ../../extmod/modre.c
+CC ../../extmod/modselect.c
+CC ../../extmod/modsocket.c
+CC ../../extmod/modtls_axtls.c
+CC ../../extmod/modtls_mbedtls.c
+CC ../../extmod/mbedtls/mbedtls_alt.c
+CC ../../extmod/modtime.c
+CC ../../extmod/moductypes.c
+CC ../../extmod/modvfs.c
+CC ../../extmod/modwebrepl.c
+CC ../../extmod/modwebsocket.c
+CC ../../extmod/network_cyw43.c
+CC ../../extmod/network_esp_hosted.c
+CC ../../extmod/network_lwip.c
+CC ../../extmod/network_ninaw10.c
+CC ../../extmod/network_ppp_lwip.c
+CC ../../extmod/network_usbd_ncm.c
+CC ../../extmod/network_wiznet5k.c
+CC ../../extmod/os_dupterm.c
+CC ../../extmod/vfs.c
+CC ../../extmod/vfs_blockdev.c
+CC ../../extmod/vfs_fat.c
+CC ../../extmod/vfs_fat_diskio.c
+CC ../../extmod/vfs_fat_file.c
+CC ../../extmod/vfs_lfs.c
+CC ../../extmod/vfs_rom.c
+CC ../../extmod/vfs_rom_file.c
+CC ../../extmod/vfs_posix.c
+CC ../../extmod/vfs_posix_file.c
+CC ../../extmod/vfs_reader.c
+CC ../../extmod/virtpin.c
+CC ../../shared/libc/abort_.c
+CC ../../shared/libc/printf.c
+CC ../../lib/oofatfs/ff.c
+CC ../../lib/oofatfs/ffunicode.c
+CC ../../lib/littlefs/lfs2.c
+CC ../../lib/littlefs/lfs2_util.c
+CC ../../lib/libm_dbl/__cos.c
+CC ../../lib/libm_dbl/__expo2.c
+CC ../../lib/libm_dbl/__fpclassify.c
+CC ../../lib/libm_dbl/__rem_pio2.c
+CC ../../lib/libm_dbl/__rem_pio2_large.c
+CC ../../lib/libm_dbl/__signbit.c
+CC ../../lib/libm_dbl/__sin.c
+CC ../../lib/libm_dbl/__tan.c
+CC ../../lib/libm_dbl/acos.c
+CC ../../lib/libm_dbl/acosh.c
+CC ../../lib/libm_dbl/asin.c
+CC ../../lib/libm_dbl/asinh.c
+CC ../../lib/libm_dbl/atan.c
+CC ../../lib/libm_dbl/atan2.c
+CC ../../lib/libm_dbl/atanh.c
+CC ../../lib/libm_dbl/ceil.c
+CC ../../lib/libm_dbl/cos.c
+CC ../../lib/libm_dbl/cosh.c
+CC ../../lib/libm_dbl/copysign.c
+CC ../../lib/libm_dbl/erf.c
+CC ../../lib/libm_dbl/exp.c
+CC ../../lib/libm_dbl/expm1.c
+CC ../../lib/libm_dbl/floor.c
+CC ../../lib/libm_dbl/fmod.c
+CC ../../lib/libm_dbl/frexp.c
+CC ../../lib/libm_dbl/ldexp.c
+CC ../../lib/libm_dbl/lgamma.c
+CC ../../lib/libm_dbl/log.c
+CC ../../lib/libm_dbl/log10.c
+CC ../../lib/libm_dbl/log1p.c
+CC ../../lib/libm_dbl/modf.c
+CC ../../lib/libm_dbl/nearbyint.c
+CC ../../lib/libm_dbl/pow.c
+CC ../../lib/libm_dbl/rint.c
+CC ../../lib/libm_dbl/round.c
+CC ../../lib/libm_dbl/scalbn.c
+CC ../../lib/libm_dbl/sin.c
+CC ../../lib/libm_dbl/sinh.c
+CC ../../lib/libm_dbl/tan.c
+CC ../../lib/libm_dbl/tanh.c
+CC ../../lib/libm_dbl/tgamma.c
+CC ../../lib/libm_dbl/trunc.c
+CC ../../lib/libm_dbl/thumb_vfp_sqrt.c
+CC ../../shared/libc/string0.c
+CC ../../shared/netutils/dhcpserver.c
+CC ../../shared/netutils/netutils.c
+CC ../../shared/netutils/trace.c
+CC ../../shared/readline/readline.c
+CC ../../shared/runtime/gchelper_native.c
+CC ../../shared/runtime/interrupt_char.c
+CC ../../shared/runtime/mpirq.c
+CC ../../shared/runtime/pyexec.c
+CC ../../shared/runtime/softtimer.c
+CC ../../shared/runtime/stdout_helpers.c
+CC ../../shared/runtime/sys_stdio_mphal.c
+CC ../../shared/timeutils/timeutils.c
+CC ../../shared/tinyusb/mp_usbd.c
+CC ../../shared/tinyusb/mp_usbd_cdc.c
+CC ../../shared/tinyusb/mp_usbd_descriptor.c
+CC ../../shared/tinyusb/mp_usbd_runtime.c
+CC ../../drivers/bus/softspi.c
+CC ../../drivers/bus/softqspi.c
+CC ../../drivers/memory/spiflash.c
+CC ../../drivers/dht/dht.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_adc.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_adc_ex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_cortex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_dma.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_gpio.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_i2c.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_pwr.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_pwr_ex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_rcc.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_rcc_ex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_rtc.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_rtc_ex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_spi.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_tim.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_tim_ex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_uart.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_ll_rcc.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_ll_utils.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_flash.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_flash_ex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_pcd.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_pcd_ex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_ll_usb.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_sd.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_ll_sdmmc.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_ll_fmc.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_mmc.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_sdram.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_dcmi.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_dma_ex.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_fdcan.c
+CC ../../lib/stm32lib/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_uart_ex.c
+CC usbdev/core/src/usbd_core.c
+CC usbdev/core/src/usbd_ctlreq.c
+CC usbdev/core/src/usbd_ioreq.c
+CC usbdev/class/src/usbd_cdc_msc_hid.c
+CC usbdev/class/src/usbd_msc_bot.c
+CC usbdev/class/src/usbd_msc_scsi.c
+CC ../../lib/tinyusb/src/class/audio/audio_device.c
+CC ../../lib/tinyusb/src/class/cdc/cdc_device.c
+CC ../../lib/tinyusb/src/class/cdc/cdc_host.c
+CC ../../lib/tinyusb/src/class/dfu/dfu_device.c
+CC ../../lib/tinyusb/src/class/dfu/dfu_rt_device.c
+CC ../../lib/tinyusb/src/class/hid/hid_device.c
+CC ../../lib/tinyusb/src/class/hid/hid_host.c
+CC ../../lib/tinyusb/src/class/midi/midi2_device.c
+CC ../../lib/tinyusb/src/class/midi/midi2_host.c
+CC ../../lib/tinyusb/src/class/midi/midi_device.c
+CC ../../lib/tinyusb/src/class/midi/midi_host.c
+CC ../../lib/tinyusb/src/class/msc/msc_device.c
+CC ../../lib/tinyusb/src/class/msc/msc_host.c
+CC ../../lib/tinyusb/src/class/mtp/mtp_device.c
+CC ../../lib/tinyusb/src/class/net/ecm_rndis_device.c
+CC ../../lib/tinyusb/src/class/net/ncm_device.c
+CC ../../lib/tinyusb/src/class/printer/printer_device.c
+CC ../../lib/tinyusb/src/class/usbtmc/usbtmc_device.c
+CC ../../lib/tinyusb/src/class/vendor/vendor_device.c
+CC ../../lib/tinyusb/src/class/vendor/vendor_host.c
+CC ../../lib/tinyusb/src/class/video/video_device.c
+CC ../../lib/tinyusb/src/common/tusb_fifo.c
+CC ../../lib/tinyusb/src/device/usbd.c
+CC ../../lib/tinyusb/src/host/hub.c
+CC ../../lib/tinyusb/src/host/usbh.c
+CC ../../lib/tinyusb/src/portable/st/stm32_fsdev/dcd_stm32_fsdev.c
+CC ../../lib/tinyusb/src/portable/st/stm32_fsdev/fsdev_common.c
+CC ../../lib/tinyusb/src/portable/synopsys/dwc2/dcd_dwc2.c
+CC ../../lib/tinyusb/src/portable/synopsys/dwc2/dwc2_common.c
+CC ../../lib/tinyusb/src/portable/synopsys/dwc2/hcd_dwc2.c
+CC ../../lib/tinyusb/src/tusb.c
+CC ../../lib/tinyusb/src/typec/usbc.c
+CC boardctrl.c
+CC main.c
+CC stm32_it.c
+CC usbd.c
+CC usbd_conf.c
+CC usb.c
+CC usbd_desc.c
+CC usbd_cdc_interface.c
+CC usbd_hid_interface.c
+CC usbd_msc_interface.c
+CC mphalport.c
+CC msc_disk.c
+CC mpnetworkport.c
+CC mpthreadport.c
+CC irq.c
+CC pendsv.c
+CC systick.c
+CC powerctrl.c
+CC powerctrlboot.c
+CC rfcore.c
+CC pybthread.c
+CC factoryreset.c
+CC timer.c
+CC led.c
+CC pin.c
+CC pin_defs_stm32.c
+CC pin_named_pins.c
+CC bufhelper.c
+CC dma.c
+CC i2c.c
+CC i2cslave.c
+CC pyb_i2c.c
+CC spi.c
+CC pyb_spi.c
+CC qspi.c
+CC octospi.c
+CC uart.c
+CC ulpi.c
+CC can.c
+CC fdcan.c
+CC pyb_can.c
+CC eth.c
+CC eth_phy.c
+CC gccollect.c
+CC help.c
+CC machine_bitstream.c
+CC machine_i2c.c
+CC machine_spi.c
+CC modpyb.c
+CC modstm.c
+CC network_lan.c
+CC extint.c
+CC usrsw.c
+CC rng.c
+CC rtc.c
+CC flash.c
+CC flashbdev.c
+CC spibdev.c
+CC storage.c
+CC sdcard.c
+CC sdram.c
+CC vfs_rom_ioctl.c
+CC fatfs_port.c
+CC lcd.c
+CC accel.c
+CC servo.c
+CC dac.c
+CC adc.c
+CC sdio.c
+CC subghz.c
+CC xspi.c
+CC boards/WEACTSTUDIO_MINI_STM32H743/bdev.c
+CC boards/WEACTSTUDIO_MINI_STM32H743/board_init.c
+CC boards/WEACTSTUDIO_MINI_STM32H743/machine_board.c
+CC build-WEACTSTUDIO_MINI_STM32H743-V15.0/pins_WEACTSTUDIO_MINI_STM32H743.c
+CC build-WEACTSTUDIO_MINI_STM32H743-V15.0/frozen_content.c
+LINK build-WEACTSTUDIO_MINI_STM32H743-V15.0/firmware.elf
+   text	   data	    bss	    dec	    hex	filename
+ 433584	     84	  32464	 466132	  71cd4	build-WEACTSTUDIO_MINI_STM32H743-V15.0/firmware.elf
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/firmware.bin
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/firmware.hex
+GEN build-WEACTSTUDIO_MINI_STM32H743-V15.0/firmware.dfu
+Firmware saved to /mnt/d/Users/billiards_robot/firmware-V15.0
+No flashing or hardware test was performed.

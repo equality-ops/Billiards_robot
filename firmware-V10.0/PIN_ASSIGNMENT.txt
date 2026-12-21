@@ -1,0 +1,68 @@
+firmware-V10.0 引脚与定时器分配
+日期：2026-09-20
+板卡：WEACTSTUDIO_MINI_STM32H743 / STM32H743VIT6
+
+一、编码器
+组(0开始)  A引脚  B引脚  实现                         timer()
+ENCODER0   PA0    PA1    TIM2_CH1/CH2硬件x4          2
+ENCODER1   PA6    PA7    TIM3_CH1/CH2硬件x4          3
+ENCODER2   PE10   PE15   EXTI10/EXTI15软件双边沿x4   None
+ENCODER3   PE9    PE11   TIM1_CH1/CH2硬件x4          1
+
+PC6/PC7保留给UART6。smartcar.encoder("C6", "C7")会报ValueError，
+不会把这两脚重新配置成TIM3/TIM8。第三组编码器请改接PE10/PE15。
+软件编码器不占定时器，但每个AB边沿都会进入EXTI中断，最高可靠速度低于硬件编码器；
+中断延迟造成的非法两位跳变会被忽略。方向相反可交换AB或使用invert=True。
+
+二、ticker
+ticker(0) -> TIM12
+ticker(1) -> TIM13
+ticker(2) -> TIM14
+ticker(3) -> TIM6
+TIM7保持空闲。TIM6/TIM7是基本定时器，无外部PWM/encoder通道。
+
+三、MOTOR_CONTROLLER
+index  PWM引脚  DIR引脚  默认定时器/通道  主要冲突
+0      PD14     PD15     TIM4_CH3          原PWM0/PWM1、TIM4
+1      PE5      PE6      TIM15_CH1         SPI4 MISO/MOSI、TIM15
+2      PB8      PD3      TIM16_CH1         I2C1 SCL/FDCAN1
+3      PB9      PD5      TIM17_CH1         I2C1 SDA/FDCAN1
+
+MOTOR1只把PE5配置为TIM15_CH1 PWM；PE6是普通GPIO方向输出。
+PA2/PA3不再被电机占用，继续作为UART2 TX/RX。
+默认电机定时器为TIM4/TIM15/TIM16/TIM17。
+
+四、UART
+UART1 PA9/PA10
+UART2 PA2/PA3   （已从MOTOR1释放）
+UART3 PD8/PD9   （WIRELESS0默认）
+UART4 PD1/PD0
+UART5 PB13/PB12（与SPI2/IMU冲突）
+UART6 PC6/PC7   （保留；smartcar编码器拒绝该组合）
+UART7 PE8/PE7   （WIRELESS1）
+UART8 PE1/PE0
+
+五、其他smartcar资源（V9保持）
+KEY_HANDLER: PC0/PC1/PC2/PC3，内部上拉、按下低电平。
+IMU SPI2: PB13 SCK、PB14 MISO、PB15 MOSI；CS=PB12或PE4。
+WIRELESS0: UART3 PD8/PD9；WIRELESS1: UART7 PE8/PE7。
+
+六、为什么没有把TIM6/7/9/10/11直接给电机或硬件编码器
+- TIM6和TIM7是basic timer，没有CH1/CH2/CH3/CH4引脚，不能直接PWM或encoder。
+- STM32H743器件没有TIM9、TIM10、TIM11。
+- TIM15有PE5_CH1，故用于MOTOR1；为此ticker(3)迁移到TIM6。
+- TIM8虽被释放，但在本板当前导出的A-E引脚与其他保留资源下，没有另一组
+  不冲突的标准CH1+CH2编码器对；因此ENCODER2使用PE10/PE15软件EXTI。
+- TIM5同理没有一组满足现有保留条件且共同构成CH1/CH2的导出引脚对。
+
+七、查询
+machine.pinmap("MOTOR")
+machine.pinmap("ENCODER")
+machine.pinmap("TICKER")
+machine.pinmap("UART")
+pinmap是静态配置说明，不是实时资源占用检测。
+
+八、安全与验证状态
+GPIO不能直接驱动电机，必须连接电机驱动器；首次测试断开动力电源或架空车轮。
+软件EXTI编码器需在目标最高转速下验证不漏边沿。
+本文件对应源码尚未由助手编译、烧录或上板验证。

@@ -1,0 +1,18 @@
+firmware-V11.0 验证状态（2026-09-20）
+
+已完成：
+- 活动源码与V11 source快照逐文件SHA256清单生成。
+- Python示例AST静态解析。
+- PC6 TIM8_CH1/USART6_TX与PC7 TIM8_CH2/USART6_RX的AF静态检查。
+- MOTOR/硬件encoder/ticker默认定时器集合互斥检查。
+- C6/C7默认TIM8、UART6先占用检查、UART6反向板级guard和machine.pinmap文本检查。
+- V10 MOTOR1、ticker(3)等未变资源的回归文本检查。
+- C源码括号/花括号/方括号基础平衡检查（不是C编译器）。
+- build_firmware.sh bash语法检查。
+- V11根目录无固件二进制的源代码交付检查。
+
+未完成：
+- C预处理、编译、链接和固件尺寸验证。
+- 烧录及PC6/PC7编码器、UART6双向冲突、方向、最高频率和软复位上板验证。
+
+结论：只能声明“静态检查通过”，不能声明“固件编译成功”或“硬件可用”。

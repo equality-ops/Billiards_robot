@@ -1,0 +1,42 @@
+V17 验证记录（2026-10-17，Asia/Shanghai）
+
+一、静态检查：通过
+- 所有示例 Python AST、25 文件快照 SHA256、I2C2 PB10/PB11 复用/导出。
+- 构造参数 enum 与 allowed 表顺序、direct/TCA 互斥和软复位链。
+- 新增诊断字段、逐字节 RELOAD、有界等待、不依赖 HAL_GetTick/VM pending。
+- 手动构建脚本 bash -n。
+
+二、主机测试：通过（不是真实硬件）
+- 7 个协议参考测试 + 3 个 TOF 参考测试。
+- 主机 gcc -Wall -Wextra -Werror + UBSan，实际 C 生命周期与 ticker 调度函数。
+- 12 个直连构造参数组合，默认/全部 TCA 通道，非法参数与资源互斥。
+- 各 108 项直连/TCA 初始化故障回滚、采集、释放、软复位清理。
+- 原始失败的 errno/phase/byte_index/CR2 在清理出错后仍保存。
+- 新增实际 C 传输逻辑的 MMIO 模拟：72 组正常传输，100k/400k，前台/IRQ/屏蔽中断上下文，1..255 字节，重复 START。
+- 63 组 NACK/总线错误/仲裁丢失/超时等故障注入及同一模拟外设恢复重试。
+- TCA 单字节写、早停、BUSY、CPU 计数器冻结/回绕、禁止 IRQ 惰性初始化及非法传输无副作用。
+- 负向回归：历史 direct/freq 错位被拒绝；删除 RELOAD 后正常编译但被行为断言拒绝。
+  TEST_*_MUTATION_LOG 中预期失败不属于正式固件构建失败。
+
+三、ARM 构建：通过
+- Board WEACTSTUDIO_MINI_STM32H743，STM32H743VIT6。
+- 上游 HEAD 52b5fbcb4b7961356c83ba0c533ee42acdfa0169；六个构建依赖提交/工作区检查通过。
+- 初次 ARM 编译使用全新的 build-WEACTSTUDIO_MINI_STM32H743-V17.0，不拷贝旧固件。
+- 完成时间 2026-10-17 15:10:22 +08:00；成功构建日志无 warning/error。
+- BIN 434396 字节，加载地址 0x08000000。
+- BIN SHA256: 308414dc5cd77343999ceb4865ad38c17a901d0998df220145abd11883d6e1df
+- HEX 校验和/地址/内容、DFU CRC/地址/内容、ELF objcopy 内容全部与 BIN 对应；五文件 SHA256 通过。
+- BIN 与 V16 不同，包含 reload-v17 和新增传输阶段字符串。
+
+四、变更保护：通过
+- 原项目和 V1..V16 等 845 个既有文件逐字节哈希未变化。
+- 活动 WSL 25 文件覆盖源中，仅 smartcar_tof.c 相对原快照改变。
+- 全部 25 文件与 V17 交付源码一致；未重置/清理/推送 Git。
+- 构建预检首次在负向测试夹具中因未使用形参告警被阻止，尚未执行 ARM make；修正夹具后重跑通过。
+  记录保留在 PREFLIGHT_ATTEMPT1_LOG.txt / TEST_RELOAD_MUTATION_ATTEMPT1_LOG.txt。
+
+五、硬件验证：未执行
+未刷写板卡；未执行 V17 实物型号读取、连续测距、真实软复位、ticker 压力、逻辑分析仪波形或电气时序测试。
+用户提供的五次 EBAA 来自旧固件的标准 machine.I2C 路径，不计作 V17 硬件通过。
+现有证据支持针对传输路径修正，但未证明具体哪一项差异就是原 NACK 的唯一根因。
+请上板运行 examples/27_tof_v17_acceptance.py，随后完成生命周期/软复位/ticker 验收。
